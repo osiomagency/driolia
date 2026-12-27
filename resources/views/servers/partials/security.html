@@ -1,0 +1,195 @@
+{# What the last security check of a server found. Rendered alone inside #security-panel, see `security_report::panel`. #}
+{% import "components" as ui %}
+{% set can_accept = can.manage_firewall or can.manage_ssh_access %}
+
+{% macro check_button(is_running) %}
+<button type="button" class="btn btn-primary" hx-post="{{ route("server_security_checks::store", server_id) }}" hx-target="#security-panel" hx-disabled-elt="this"{% if is_running %} disabled{% endif %}>
+    {% if is_running %}{{ ui.icon("refresh", attrs={"class": "motion-safe:animate-spin"}) }} Contrôle en cours{% else %}{{ ui.icon("refresh") }} Contrôler maintenant{% endif %}
+</button>
+{% endmacro %}
+
+{# The title of a point, what it is about and why it matters. #}
+{% macro point(severity, title, reason) %}
+{{ ui.severity_icon(severity, attrs={"class": "mt-0.5"}) }}
+<div class="min-w-0 flex-1">
+    <h3 class="font-medium">{{ title }}</h3>
+    <p class="mt-0.5 max-w-prose text-pretty text-ink-2">{{ reason }}</p>
+    {{ caller() }}
+</div>
+{% endmacro %}
+
+{% include "servers.partials.notices" %}
+
+{% if is_running %}
+{# Started from somewhere else: the result comes by itself. #}
+<div class="sr-only" role="status" hx-get="{{ route("server_security_checks::index", server_id) }}" hx-target="#security-panel" hx-trigger="load delay:3s">Contrôle en cours</div>
+{% endif %}
+
+{% if not verdict %}
+{% call ui.state_panel("Ce serveur n'a jamais été contrôlé", "Le panel regarde l'accès SSH, le pare-feu, les ports ouverts, les correctifs et les comptes, puis donne une note. Il ne modifie rien.") %}
+{{ check_button(is_running) }}
+{% endcall %}
+{% else %}
+{% set count = verdict.findings|length %}
+{% set doubts = verdict.unverified|length %}
+{% set title = verdict.mark.score ~ " sur 100, " ~ ("rien à corriger" if count == 0 else count ~ (" points à corriger" if count > 1 else " point à corriger")) %}
+{% set text %}Contrôlé {{ checked_at|ago }}{% if is_outdated %}, ce résultat est ancien{% endif %}.{% if doubts %} {{ doubts }} point{{ "s n'ont" if doubts > 1 else " n'a" }} pas pu être vérifié{{ "s" if doubts > 1 }}.{% endif %}{% endset %}
+{% call ui.state_panel(title, text, level, mark=verdict.mark.letter) %}
+{{ check_button(is_running) }}
+{% endcall %}
+
+<div class="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+    <div class="flex min-w-0 flex-col gap-8">
+        <section class="flex flex-col gap-3">
+            {{ ui.section_header("À corriger") }}
+            {% if not verdict.findings %}
+            <p class="panel flex items-center gap-2.5 px-5 py-4 text-ink-2">{{ ui.icon("check", attrs={"class": "text-ok"}) }} Rien à corriger{{ " parmi ce qui a pu être vérifié" if doubts }}.</p>
+            {% else %}
+            <ul class="panel divide-y divide-line">
+                {% for finding in verdict.findings %}
+                {% set remedy = finding.remedy %}
+                <li class="flex flex-wrap items-start gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap">
+                    {% call point(finding.severity, finding.title, finding.reason) %}
+                    {% if finding.point in changed %}
+                    <p class="mt-1.5 text-warn">Tu l'avais accepté, mais il a changé depuis.</p>
+                    {% endif %}
+                    {% if remedy.reboots %}
+                    <p class="mt-1.5 text-pretty text-ink-2">{{ "Utilise le bouton Redémarrer en haut de la page, au moment où une coupure ne gêne personne." if can.reboot_servers else "Demande à quelqu'un qui peut le redémarrer." }}</p>
+                    {% endif %}
+                    {% if finding.details or remedy.advice or remedy.command %}
+                    <details class="group/more mt-2">
+                        <summary class="inline-flex cursor-pointer list-none items-center gap-1 rounded-control font-medium text-accent [&::-webkit-details-marker]:hidden pointer-coarse:py-2">
+                            {{ ui.icon("chevron-right", attrs={"class": "size-3.5 transition-transform group-open/more:rotate-90"}) }}
+                            {{ "Comment corriger" if remedy.advice or remedy.command else "Détails" }}<span class="sr-only"> : {{ finding.title }}</span>
+                        </summary>
+                        <div class="mt-2 flex flex-col gap-3">
+                            {% if finding.details %}
+                            <ul class="flex flex-col gap-1 text-ink-2">
+                                {% for detail in finding.details %}<li class="break-words">{{ detail }}</li>{% endfor %}
+                            </ul>
+                            {% endif %}
+                            {% if remedy.advice %}<p class="max-w-prose text-pretty text-ink-2">{{ remedy.advice }}</p>{% endif %}
+                            {% if remedy.command %}{{ ui.command_block("fix-" ~ loop.index, remedy.command) }}{% endif %}
+                        </div>
+                    </details>
+                    {% endif %}
+                    {% endcall %}
+                    <div class="flex shrink-0 flex-wrap items-center gap-1 max-sm:w-full max-sm:pl-7 sm:flex-col sm:items-end">
+                        {% if remedy.tab %}
+                        <a href="{{ route("servers::show", server_id, tab=remedy.tab[0]) }}" class="btn btn-small">{{ remedy.tab[1] }}</a>
+                        {% endif %}
+                        {% if can_accept %}
+                        <button type="button" class="btn btn-ghost btn-small" data-open-dialog="#accept-{{ loop.index }}">Accepter ce risque</button>
+                        {% endif %}
+                    </div>
+                    {% if can_accept %}
+                    <dialog id="accept-{{ loop.index }}" class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" aria-labelledby="accept-{{ loop.index }}-title">
+                        <form hx-post="{{ route("server_security_exceptions::store", server_id) }}" hx-target="#security-panel" hx-disabled-elt="find .btn-primary">
+                            <div class="flex flex-col gap-4 p-5">
+                                <div>
+                                    <h2 id="accept-{{ loop.index }}-title" class="font-semibold">Accepter ce risque</h2>
+                                    <p class="mt-1 text-pretty text-ink-2">« {{ finding.title }} » ne comptera plus dans la note. Le point revient s'il s'aggrave ou s'il touche autre chose.</p>
+                                </div>
+                                <input type="hidden" name="point" value="{{ finding.point }}">
+                                <input type="hidden" name="checked_at" value="{{ check_time }}">
+                                <label class="flex flex-col gap-1.5">
+                                    <span class="text-sm font-medium">Raison</span>
+                                    <textarea name="reason" class="input" required maxlength="500" autofocus placeholder="Par exemple : seul le réseau du bureau y accède"></textarea>
+                                </label>
+                            </div>
+                            <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3">
+                                <button type="submit" form="accept-{{ loop.index }}-close" class="btn">Annuler</button>
+                                <button type="submit" class="btn btn-primary">Accepter</button>
+                            </div>
+                        </form>
+                        <form id="accept-{{ loop.index }}-close" method="dialog"></form>
+                    </dialog>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+
+        {% if verdict.unverified %}
+        <section class="flex flex-col gap-3">
+            {{ ui.section_header("Non vérifiés", "Ces points ne comptent pas comme bons. Pour les vérifier tous, donne sudo sans mot de passe au compte du panel." if needs_root else "Ces points ne comptent pas comme bons.") }}
+            <ul class="panel divide-y divide-line">
+                {% for note in verdict.unverified %}
+                <li class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 px-5 py-3">
+                    <span class="font-medium">{{ note.title }}</span>
+                    <span class="text-ink-3">{{ note.detail }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if accepted %}
+        <section class="flex flex-col gap-3">
+            {{ ui.section_header("Acceptés") }}
+            <ul class="panel divide-y divide-line">
+                {% for exception in accepted %}
+                <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 py-4">
+                    <div class="min-w-0 flex-1 basis-60">
+                        <h3 class="font-medium">{{ exception.title }}</h3>
+                        {% for detail in exception.details %}<p class="mt-0.5 break-words text-ink-2">{{ detail }}</p>{% endfor %}
+                        <p class="mt-1.5 break-words whitespace-pre-line">{{ exception.reason }}</p>
+                        <p class="mt-1 text-xs text-ink-3">Accepté par {{ exception.author or "un compte supprimé" }}, {{ exception.accepted_at|ago }}.{% if not exception.is_found %} Le dernier contrôle ne l'a plus trouvé.{% endif %}</p>
+                    </div>
+                    {% if can_accept %}
+                    <button type="button" class="btn btn-small" hx-post="{{ route("server_security_exceptions::destroy", server_id) }}" hx-vals='{{ {"_method": "DELETE", "exception": exception.id}|tojson }}' hx-target="#security-panel" hx-disabled-elt="this"
+                            hx-confirm="{{ "Remettre ce point à corriger ? Il comptera de nouveau dans la note." if exception.is_found else "Ne plus accepter ce point ? Il comptera dans la note s'il revient." }}">
+                        {{ "Remettre à corriger" if exception.is_found else "Ne plus accepter" }}
+                    </button>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if verdict.passed %}
+        <details class="panel group/passed">
+            <summary class="flex cursor-pointer list-none items-center gap-2.5 rounded-panel px-5 py-3.5 -outline-offset-2 transition-colors hover:bg-sunken/60 [&::-webkit-details-marker]:hidden">
+                <h2 class="font-semibold">En règle</h2>
+                <span class="text-xs text-ink-3 tabular-nums">{{ verdict.passed|length }}</span>
+                {{ ui.icon("chevron-right", attrs={"class": "ml-auto text-ink-3 transition-transform group-open/passed:rotate-90"}) }}
+            </summary>
+            <ul class="divide-y divide-line border-t border-line">
+                {% for note in verdict.passed %}
+                <li class="flex items-start gap-3 px-5 py-2.5">
+                    {{ ui.icon("check", attrs={"class": "mt-0.5 text-ok"}) }}
+                    <span class="min-w-0">{{ note.title }}{% if note.detail %}<span class="block text-ink-3">{{ note.detail }}</span>{% endif %}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    </div>
+
+    <aside class="flex min-w-0 flex-col gap-6" aria-label="Détail de la note">
+        <section>
+            <h2 class="border-b border-line pb-2.5 font-semibold">Note par domaine</h2>
+            <ul class="mt-4 flex flex-col gap-3">
+                {% for area in verdict.areas %}
+                <li class="flex items-center gap-3">
+                    <span class="badge w-6 justify-center {{ "badge-ok" if area.level == "ok" else "badge-warn" if area.level == "warn" else "badge-bad" }}">{{ area.mark.letter }}</span>
+                    <span class="min-w-0 flex-1">{{ area.label }}</span>
+                    <span class="text-xs text-ink-3">
+                        {%- if area.findings %}{{ area.findings }} à corriger{% elif area.unverified %}{{ area.unverified }} non vérifié{{ "s" if area.unverified > 1 }}{% else %}en règle{% endif -%}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        <section>
+            <h2 class="border-b border-line pb-2.5 font-semibold">Calcul de la note</h2>
+            <p class="mt-4 text-pretty text-ink-2">
+                Elle part de 100. Un point critique retire {{ costs.critical }}, un avertissement {{ costs.warning }}, une information {{ costs.info }}, un point non vérifié {{ costs.unverified }}. Avec un seul point critique, la note ne dépasse pas D. Dans un domaine, chaque point compte double.
+            </p>
+            <p class="mt-2 text-pretty text-ink-3">Le contrôle se refait seul une fois par jour.</p>
+        </section>
+    </aside>
+</div>
+{% endif %}

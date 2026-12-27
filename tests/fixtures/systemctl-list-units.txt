@@ -1,0 +1,8 @@
+cron.service                loaded    active   running Regular background program processing daemon
+getty@tty1.service          loaded    active   running Getty on tty1
+● backup.service            loaded    failed   failed  Nightly backup
+nginx.service               loaded    active   running A high performance web server and a reverse proxy server
+apparmor.service            loaded    active   exited  Load AppArmor profiles
+mysql.service               loaded    inactive dead    MySQL Community Server
+auditd.service              not-found inactive dead    auditd.service
+systemd-journald.socket     loaded    active   running Journal Socket

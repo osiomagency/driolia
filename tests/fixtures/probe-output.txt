@@ -1,0 +1,126 @@
+
+@@uptime_first
+1036800.00 4000000.00
+
+@@stat_first
+cpu  1000 0 400 8000 100 10 10 0 0 0
+cpu0 250 0 100 2000 25 2 3 0 0 0
+ctxt 500000
+processes 9000
+procs_running 3
+procs_blocked 1
+
+@@diskstats_first
+   7       0 loop0 53 0 712 14 0 0 0 0 0 28 14 0 0 0 0 0 0
+ 259       0 nvme0n1 1000 120 80000 9000 2000 300 160000 8000 0 6000 17000 0 0 0 0 0 0
+ 259       1 nvme0n1p1 900 100 70000 8000 1900 290 150000 7000 0 5000 15000 0 0 0 0 0 0
+
+@@netdev_first
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 5000 50 0 0 0 0 0 0 5000 50 0 0 0 0 0 0
+  eth0: 1000000 9000 0 5 0 0 0 0 2000000 8000 0 0 0 0 0 0
+docker0: 7000 70 0 0 0 0 0 0 7000 70 0 0 0 0 0 0
+
+@@snmp_first
+Tcp: RtoAlgorithm RtoMin RtoMax MaxConn ActiveOpens PassiveOpens AttemptFails EstabResets CurrEstab InSegs OutSegs RetransSegs InErrs OutRsts InCsumErrors
+Tcp: 1 200 120000 -1 1000 2000 10 20 42 90000 80000 100 0 30 0
+
+@@uptime_last
+1036801.00 4000000.00
+
+@@stat_last
+cpu  1100 0 440 8240 112 14 14 0 0 0
+cpu0 300 0 120 2020 30 3 5 0 0 0
+ctxt 503000
+processes 9004
+procs_running 3
+procs_blocked 1
+
+@@diskstats_last
+   7       0 loop0 53 0 712 14 0 0 0 0 0 28 14 0 0 0 0 0 0
+ 259       0 nvme0n1 1050 120 82000 9000 2100 300 168000 8000 0 6250 17000 0 0 0 0 0 0
+ 259       1 nvme0n1p1 900 100 70000 8000 1900 290 150000 7000 0 5000 15000 0 0 0 0 0 0
+
+@@netdev_last
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 5000 50 0 0 0 0 0 0 5000 50 0 0 0 0 0 0
+  eth0: 1125000 9000 0 7 0 0 0 0 2050000 8000 0 0 0 0 0 0
+docker0: 7000 70 0 0 0 0 0 0 7000 70 0 0 0 0 0 0
+
+@@snmp_last
+Tcp: RtoAlgorithm RtoMin RtoMax MaxConn ActiveOpens PassiveOpens AttemptFails EstabResets CurrEstab InSegs OutSegs RetransSegs InErrs OutRsts InCsumErrors
+Tcp: 1 200 120000 -1 1000 2000 10 20 42 90000 80000 103 0 30 0
+
+@@loadavg
+0.42 0.36 0.30 3/512 123456
+
+@@meminfo
+MemTotal:        8000000 kB
+MemFree:         1000000 kB
+MemAvailable:    6000000 kB
+Buffers:          200000 kB
+Cached:          4000000 kB
+SwapCached:            0 kB
+SwapTotal:       2000000 kB
+SwapFree:        1500000 kB
+SReclaimable:     300000 kB
+
+@@sockstat
+sockets: used 512
+TCP: inuse 20 orphan 0 tw 17 alloc 60 mem 5
+
+@@files
+2048	0	9223372036854775807
+
+@@pressure_cpu
+some avg10=1.50 avg60=2.25 avg300=1.00 total=123456
+
+@@pressure_memory
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+
+@@pressure_io
+some avg10=0.10 avg60=0.40 avg300=0.20 total=6543
+full avg10=0.10 avg60=0.30 avg300=0.10 total=4321
+
+@@temperature
+41000
+47500
+
+@@states
+      1 R
+    110 S
+      2 Z
+
+@@users
+1
+
+@@disks
+Filesystem     Type     1024-blocks     Used Available Capacity Mounted on
+udev           devtmpfs     4000000        0   4000000       0% /dev
+/dev/nvme0n1p1 ext4        80000000 20000000  60000000      25% /
+/dev/nvme0n1p1 ext4        80000000 20000000  60000000      25% /var/lib/backup
+/dev/sdb1      xfs        500000000 450000000 50000000      90% /mnt/mes donnees
+overlay        overlay     80000000 20000000  60000000      25% /var/lib/docker/overlay2/abc/merged
+
+@@inodes
+Filesystem      Inodes  IUsed   IFree IUse% Mounted on
+/dev/nvme0n1p1 5000000 600000 4400000   12% /
+/dev/sdb1      9000000  90000 8910000    1% /mnt/mes donnees
+
+@@failed_units
+nginx.service loaded failed failed A high performance web server
+
+@@facts
+hostname=web-prod-1
+os=Ubuntu 24.04.1 LTS
+kernel=6.8.0-45-generic
+arch=x86_64
+cores=4
+ip=10.0.0.5
+docker=1
+systemd=1
+reboot_required=1
+time=1767225600

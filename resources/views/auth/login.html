@@ -1,0 +1,38 @@
+{% extends "layouts.guest" %}
+{% set title = "Connexion" %}
+{% set heading = "Connecte-toi au panel" %}
+{% set subtitle = "Tous tes serveurs, au même endroit." %}
+
+{% block form %}
+{% if passkeys_were_left_behind %}
+{% call ui.alert("warn") %}Le panel a changé d'adresse : les clés d'accès créées avant ne marchent plus ici. Connecte-toi avec ton mot de passe, puis crée-en de nouvelles.{% endcall %}
+{% endif %}
+
+<form method="POST" action="{{ route("sessions::store") }}" class="flex flex-col gap-5">
+    {{ ui.form_fields() }}
+    {{ ui.field("email", "Adresse e-mail", type="email", attrs={"autocomplete": "username webauthn", "required": true, "autofocus": true}) }}
+    {{ ui.field("password", "Mot de passe", type="password", attrs={"autocomplete": "current-password", "required": true}) }}
+
+    <div class="flex items-center justify-between gap-4">
+        <label class="flex cursor-pointer items-center gap-2 text-ink-2">
+            <input type="checkbox" name="remember" value="1" class="checkbox"> Rester connecté
+        </label>
+        <a href="{{ route("passwords::create") }}" class="link">Mot de passe oublié ?</a>
+    </div>
+
+    <button type="submit" class="btn btn-primary h-11">Se connecter</button>
+</form>
+
+{% if origin %}
+<div class="flex flex-col gap-3" data-passkey-scope>
+    <button type="button" class="btn h-11" data-passkey-sign-in
+            data-challenge-url="{{ route("passkey_session_challenges::store") }}" data-answer-url="{{ route("passkey_sessions::store") }}">
+        {{ ui.icon("key") }} Se connecter avec une clé d'accès
+    </button>
+    <p class="text-pretty text-bad" role="alert" data-passkey-message hidden></p>
+    <p class="text-pretty text-ink-2" data-passkey-origin="{{ origin }}" hidden>Les clés d'accès marchent seulement sur <a href="{{ origin }}" class="link">{{ origin }}</a>.</p>
+    <a href="{{ route("recovery_sessions::create") }}" class="link self-center">Clé d'accès perdue ?</a>
+</div>
+{{ vite("resources/js/passkeys.js") }}
+{% endif %}
+{% endblock %}

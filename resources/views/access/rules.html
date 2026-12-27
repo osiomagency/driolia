@@ -1,0 +1,114 @@
+{# Variables: levels (a list of Level, see handlers/access_rules.rs), sign_in, idle_minutes, idle_choices and max_days,
+   networks (one per line), warns_of_new_devices, may_change, ip, hides_visitors, reach (ready, critical_only or no_channel). #}
+{% extends "layouts.app" %}
+{% set title = "Règles de connexion" %}
+
+{% block content %}
+{% include "users.tabs" %}
+
+{% set came_back = old("sign_in") %}
+{% set chosen = old("sign_in", sign_in) %}
+{% set row = "grid items-start gap-x-12 gap-y-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" %}
+
+{% if not may_change %}
+{% call ui.alert("warn") %}Seul un administrateur peut changer ces règles : elles s'appliquent aussi à lui.{% endcall %}
+{% endif %}
+
+{% if hides_visitors %}
+{% call ui.alert("warn") %}
+    <p class="font-medium">Le panel ne voit pas d'où viennent les visiteurs.</p>
+    <p class="mt-1 text-pretty">Ils semblent tous venir de {{ ip }}, sans doute à cause d'un proxy inverse. Mets l'adresse de ce proxy dans <code class="inline-code">PANEL_TRUSTED_PROXIES</code>, sinon le journal et la liste d'adresses ne servent à rien.</p>
+{% endcall %}
+{% endif %}
+
+<form method="POST" action="{{ route("access_rules::update") }}">
+    {{ ui.form_fields("PUT") }}
+    <fieldset class="m-0 flex min-w-0 flex-col divide-y divide-line border-0 p-0"{{ " disabled" if not may_change }}>
+        <section class="{{ row }} pt-0">
+            <div>
+                <h2 class="section-title">Pour se connecter</h2>
+                <p class="mt-1 max-w-prose text-pretty text-ink-2">Ce que le panel demande à tout le monde, au minimum. Ceux à qui il manque quelque chose devront l'ajouter à leur prochaine visite.</p>
+            </div>
+            <fieldset class="panel min-w-0 divide-y divide-line overflow-hidden"{% if error("sign_in") %} aria-describedby="sign_in-help"{% endif %}>
+                <legend class="sr-only">Pour se connecter</legend>
+                {% for level in levels %}
+                <label class="flex items-start gap-3 px-5 py-4 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent sm:px-6 {{ "cursor-pointer transition-colors hover:bg-sunken/60" if level.is_open and may_change }}">
+                    <input type="radio" name="sign_in" value="{{ level.name }}" class="checkbox mt-0.5 outline-none"{{ " checked" if chosen == level.name }}{{ " disabled" if not level.is_open }}>
+                    <span class="min-w-0">
+                        <span class="block font-medium{{ " text-ink-3" if not level.is_open }}">{{ level.label }}</span>
+                        <span class="mt-0.5 block text-pretty text-ink-2">{{ level.effect }}</span>
+                        {% if not level.is_open %}
+                        <span class="mt-1.5 flex items-start gap-1.5 text-xs text-ink-3">{{ ui.icon("lock", attrs={"class": "mt-px size-3.5!"}) }} <span>{{ level.missing }}</span></span>
+                        {% elif level.name == sign_in %}
+                        <span class="mt-1.5 block text-xs text-ink-3">C'est le niveau actuel.{% if level.concerned %} {{ level.concerned }} compte{{ "s doivent" if level.concerned > 1 else " doit" }} encore s'y conformer.{% endif %}</span>
+                        {% elif level.concerned %}
+                        <span class="mt-1.5 flex items-start gap-1.5 text-xs text-warn">{{ ui.icon("alert", attrs={"class": "mt-px size-3.5!"}) }} <span>{{ level.concerned }} compte{{ "s devront" if level.concerned > 1 else " devra" }} s'y conformer à {{ "leur" if level.concerned > 1 else "sa" }} prochaine visite.</span></span>
+                        {% endif %}
+                    </span>
+                </label>
+                {% endfor %}
+                {% if error("sign_in") %}<p id="sign_in-help" class="px-5 py-3 text-xs text-bad sm:px-6" role="alert">{{ error("sign_in") }}</p>{% endif %}
+            </fieldset>
+        </section>
+
+        <section class="{{ row }}">
+            <div>
+                <h2 class="section-title">Durée des sessions</h2>
+                <p class="mt-1 max-w-prose text-pretty text-ink-2">Même avec « Rester connecté ». Une page laissée ouverte qui se rafraîchit compte comme une utilisation.</p>
+            </div>
+            <div class="panel min-w-0 p-5 sm:p-6">
+                <div class="sm:max-w-xs">
+                    {{ ui.select("idle_minutes", "Fermer une session inutilisée après", options=idle_choices, value=idle_minutes, hint="Et dans tous les cas après " ~ max_days ~ " jours.") }}
+                </div>
+            </div>
+        </section>
+
+        <section class="{{ row }}">
+            <div>
+                <h2 class="section-title">Adresses autorisées</h2>
+                <p class="mt-1 max-w-prose text-pretty text-ink-2">Le panel ne répond plus à personne d'autre, page de connexion et API comprises. Tes serveurs surveillés ne sont pas concernés.</p>
+            </div>
+            <div class="panel flex min-w-0 flex-col gap-1.5 p-5 sm:p-6">
+                {% set message = error("allowed_networks") %}
+                <label for="allowed_networks" class="text-sm font-medium">Une adresse ou un bloc par ligne</label>
+                <textarea id="allowed_networks" name="allowed_networks" rows="4" class="input font-mono" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="203.0.113.7&#10;2001:db8:12::/48" aria-describedby="allowed_networks-help"{% if message %} aria-invalid="true"{% endif %}>{{ old("allowed_networks", networks) if not came_back else old("allowed_networks", "") }}</textarea>
+                {% if message %}
+                <p id="allowed_networks-help" class="text-xs text-bad">{{ message }}</p>
+                {% else %}
+                <p id="allowed_networks-help" class="text-xs text-pretty text-ink-3">Vide : le panel répond partout. Tu viens de <span class="font-mono break-all text-ink-2">{{ ip }}</span>, qui doit être dans la liste. En IPv6, mets plutôt ton bloc en /64 : l'adresse de ton appareil change souvent.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="{{ row }}">
+            <div>
+                <h2 class="section-title">Alertes</h2>
+                <p class="mt-1 max-w-prose text-pretty text-ink-2">Beaucoup de refus, une clé d'accès ajoutée ou supprimée, des règles changées : tes canaux sont toujours prévenus.</p>
+            </div>
+            <div class="panel min-w-0 overflow-hidden">
+                <label class="flex cursor-pointer items-start gap-3 px-5 py-4 sm:px-6">
+                    <input type="checkbox" name="warns_of_new_devices" value="1" class="checkbox mt-0.5"{{ " checked" if (old("warns_of_new_devices") if came_back else warns_of_new_devices) }}>
+                    <span class="min-w-0">
+                        <span class="block font-medium">Prévenir aussi pour un nouvel appareil</span>
+                        <span class="mt-0.5 block text-pretty text-ink-2">Un message part quand un compte se connecte depuis un navigateur qu'il n'a jamais utilisé.</span>
+                    </span>
+                </label>
+                {% if reach != "ready" %}
+                <p class="flex items-start gap-2 border-t border-line bg-warn-soft px-5 py-3 text-warn sm:px-6">
+                    {{ ui.icon("alert", attrs={"class": "mt-0.5"}) }}
+                    <span class="text-pretty">
+                        {%- if reach == "no_channel" %}Aucun canal n'est configuré : personne ne sera prévenu.{% else %}Tes canaux ne prennent que les alertes critiques : la plupart de ces messages ne partiront pas.{% endif %}
+                        {% if can.manage_channels %}<a href="{{ route("channels::index") }}" class="font-medium underline underline-offset-2">{{ "Ajouter un canal" if reach == "no_channel" else "Voir les canaux" }}</a>{% endif -%}
+                    </span>
+                </p>
+                {% endif %}
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-6">
+            <p class="max-w-prose text-xs/relaxed text-pretty text-ink-3">Si ces règles t'empêchent un jour d'entrer, lance <code class="inline-code">{{ "panel:access --reset"|panel_command }}</code> sur la machine du panel : elles reviennent à celles d'un panel neuf.</p>
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </fieldset>
+</form>
+{% endblock %}

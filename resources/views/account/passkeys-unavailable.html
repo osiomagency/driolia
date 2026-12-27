@@ -1,0 +1,5 @@
+{%- if unavailable == "bare_address" -%}
+Les clés d'accès ont besoin d'un nom de domaine, et le panel s'ouvre par une adresse IP. Donne-lui un domaine en HTTPS dans <code class="inline-code">APP_URL</code>. Sur ton propre ordinateur, <code class="inline-code">http://localhost</code> marche aussi.
+{%- else -%}
+Les clés d'accès ont besoin de HTTPS. Mets l'adresse en <code class="inline-code">https://</code> du panel dans <code class="inline-code">APP_URL</code>.
+{%- endif -%}

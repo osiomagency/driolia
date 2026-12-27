@@ -1,0 +1,16 @@
+{% extends "layouts.guest" %}
+{% set title = "Créer ton compte" %}
+{% set heading = "Crée ton compte" %}
+{% set subtitle = "Tu es la première personne à ouvrir ce panel : ce compte en sera propriétaire. Les suivants s'ajoutent depuis le panel." %}
+
+{% block form %}
+<form method="POST" action="{{ route("registrations::store") }}" class="flex flex-col gap-5">
+    {{ ui.form_fields() }}
+    {{ ui.field("name", "Nom", attrs={"autocomplete": "name", "maxlength": 80, "required": true, "autofocus": true}) }}
+    {{ ui.field("email", "Adresse e-mail", type="email", attrs={"autocomplete": "username", "required": true}) }}
+    {{ ui.field("password", "Mot de passe", type="password", hint="12 caractères au moins.", attrs={"autocomplete": "new-password", "minlength": 12, "required": true}) }}
+    {{ ui.field("password_confirmation", "Confirme le mot de passe", type="password", attrs={"autocomplete": "new-password", "required": true}) }}
+
+    <button type="submit" class="btn btn-primary h-11">Créer le compte</button>
+</form>
+{% endblock %}

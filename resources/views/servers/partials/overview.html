@@ -1,0 +1,78 @@
+{# The state of a server, which checks it again on its own. Rendered alone by `server_page::overview`. #}
+{% import "components" as ui %}
+{# What moves goes in the strip at the top, what the server is made of in the properties. #}
+{% set properties = ["Système", "Noyau", "Nom d'hôte", "Adresse interne"] %}
+{# "contents" lets the three parts below sit directly on the page grid while staying one refreshable element. #}
+<section
+    class="contents"
+    hx-post="{{ route("server_checks::store", server.id) }}"
+    hx-vals='{"view": "overview"}'
+    hx-trigger="every 20s"
+    hx-swap="outerHTML"
+>
+    <div class="flex min-w-0 flex-col gap-6 xl:col-span-2">
+        {% if outage %}
+        {% call ui.alert("bad") %}
+            <p class="font-medium">{{ outage.reason }}</p>
+            {% if outage.last_seen_at %}
+            <p class="mt-0.5">Les chiffres affichés datent de sa dernière réponse, {{ outage.last_seen_at|ago }}.</p>
+            {% endif %}
+        {% endcall %}
+        {% endif %}
+
+        {# Each fact starts with a divider; those that open a line are clipped on the left. #}
+        <div class="overflow-hidden">
+            <dl class="-ml-[calc(1.25rem+1px)] flex flex-wrap gap-y-4 max-sm:grid max-sm:grid-cols-2">
+                {% for term, value in details if term not in properties %}
+                <div class="min-w-0 border-l border-line px-5">
+                    <dt class="text-xs text-ink-3">{{ term }}</dt>
+                    <dd class="mt-0.5 font-medium tabular-nums{{ " text-ink-2" if outage }}">{{ value }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </div>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-2">
+        {% if problems %}
+        {{ ui.problem_list(problems) }}
+        {% endif %}
+
+        <div class="grid gap-6 md:grid-cols-2">
+            {% for panel in charts %}
+            {{ ui.chart(panel.title, panel.chart, "1h", current=panel.current, detail=panel.detail, attrs={"class": "md:last:odd:col-span-2"}) }}
+            {% endfor %}
+        </div>
+    </div>
+
+    <aside class="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-2" aria-label="Détails du serveur">
+        {% if volumes %}
+        <section>
+            <h2 class="border-b border-line pb-2.5 font-semibold">Stockage</h2>
+            <div class="mt-4 flex flex-col gap-4">
+                {% for volume in volumes %}
+                {{ ui.meter(volume.label, volume.percent, detail=volume.detail, warn_at=101 if volume.is_swap else 80, bad_at=101 if volume.is_swap else 90) }}
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <section>
+            <h2 class="border-b border-line pb-2.5 font-semibold">Propriétés</h2>
+            <dl class="mt-4 flex flex-col gap-3">
+                {% for term, value in details if term in properties %}
+                <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                    <dt class="text-ink-3">{{ term }}</dt>
+                    <dd class="break-words tabular-nums">{{ value }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </section>
+    </aside>
+</section>
+
+{% if is_refresh is defined %}
+{{ ui.status_dot(server.status, attrs={"id": "nav-status-" ~ server.id, "hx-swap-oob": "true"}) }}
+{{ ui.status_badge(server.status, attrs={"id": "server-status", "hx-swap-oob": "true"}) }}
+{{ ui.problem_count(open_problem_count, attrs={"hx-swap-oob": "true"}) }}
+{% endif %}

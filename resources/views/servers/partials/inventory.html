@@ -1,0 +1,163 @@
+{# What the server is made of. Rendered alone by `server_page::inventory`. #}
+{% import "components" as ui %}
+{% include "servers.partials.notices" %}
+
+{% if inventory %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-ink-2">Relevé {{ inventory.collected_at|ago }}, puis toutes les heures.</p>
+    {% if server.accepts_commands %}
+    <button type="button" class="btn" hx-post="{{ route("server_inventories::store", server.id) }}" hx-target="#inventory-panel" hx-disabled-elt="this">
+        {{ ui.icon("refresh") }} Relever maintenant
+    </button>
+    {% endif %}
+</div>
+
+<div class="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+    <div class="flex min-w-0 flex-col gap-6">
+        <section class="panel overflow-hidden">
+            <div class="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3">
+                <h2 class="font-semibold">Mises à jour en attente{% if inventory.updates %} <span class="ml-1 text-xs font-normal text-ink-3 tabular-nums">{{ inventory.updates|length }}</span>{% endif %}</h2>
+                {% if (inventory.updates or inventory.outdated) and can.install_updates and server.accepts_commands %}
+                <button type="button" class="btn btn-primary btn-small" data-install-updates="{{ route("server_updates::store", server.id) }}" data-inventory-url="{{ route("server_inventories::store", server.id) }}"
+                        data-question="{% if inventory.outdated %}Chercher les mises à jour de {{ server.name }} et toutes les installer ?{% else %}Installer {{ inventory.updates|length }} mise{{ "s" if inventory.updates|length > 1 }} à jour sur {{ server.name }} ?{% endif %} Des services peuvent redémarrer pendant l'installation.">
+                    {{ ui.icon("download") }} {{ "Chercher et installer" if inventory.outdated else "Tout installer" }}
+                </button>
+                {% endif %}
+            </div>
+            {% if inventory.outdated %}
+            <p class="flex items-start gap-2 px-5 pb-5 text-warn">{{ ui.icon("alert", attrs={"class": "mt-0.5"}) }} {{ inventory.outdated }}</p>
+            {% endif %}
+            {% if inventory.updates is none %}
+            <p class="px-5 pb-5 text-ink-3">Gestionnaire de paquets non reconnu.</p>
+            {% elif not inventory.updates %}
+            {% if not inventory.outdated %}
+            <p class="flex items-center gap-2 px-5 pb-5 text-ink-2">{{ ui.icon("check", attrs={"class": "text-ok"}) }} Tout est à jour.</p>
+            {% endif %}
+            {% else %}
+            <div class="max-h-96 overflow-auto">
+                <table class="data-table">
+                    <thead class="sticky top-0 bg-surface shadow-[0_1px_0_var(--color-line)] [&_th]:border-b-0">
+                        <tr>
+                            <th scope="col" class="pl-5!">Paquet</th>
+                            <th scope="col" class="max-sm:hidden">Version installée</th>
+                            <th scope="col" class="pr-5!">Nouvelle version</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for update in inventory.updates %}
+                        <tr>
+                            <td class="pl-5!">
+                                <span class="mr-1.5 font-mono text-xs font-medium">{{ update.name }}</span>
+                                {% if update.security %}
+                                <span class="badge badge-warn">sécurité</span>
+                                {% endif %}
+                            </td>
+                            <td class="font-mono text-xs break-all text-ink-3 max-sm:hidden">{{ update.current or "—" }}</td>
+                            <td class="pr-5! font-mono text-xs break-all text-ink-2">{{ update.available }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            {% if inventory.updates is not none and can.install_updates and server.accepts_commands %}
+            <form class="border-t border-line" hx-put="{{ route("server_update_refreshes::update", server.id) }}" hx-trigger="change" hx-target="#inventory-panel">
+                <label class="flex cursor-pointer items-start gap-3 px-5 py-4">
+                    <input type="checkbox" id="refreshes-updates" name="is_enabled" value="1" class="checkbox mt-0.5"{{ " checked" if inventory.refresh.is_enabled }}>
+                    <span class="min-w-0">
+                        <span class="block font-medium">Actualiser la liste chaque jour</span>
+                        <span class="mt-0.5 block text-pretty text-ink-2">Si le serveur n'a rien cherché depuis 24 h, le panel le lui demande. Rien n'est installé.</span>
+                        {% if inventory.refresh.error %}
+                        <span class="mt-1.5 block break-words text-warn">Échec {{ inventory.refresh.tried_at|ago }}, nouvel essai après 6 h : {{ inventory.refresh.error }}</span>
+                        {% elif inventory.refresh.tried_at %}
+                        <span class="mt-1.5 block text-ink-3">Dernière demande du panel {{ inventory.refresh.tried_at|ago }}.</span>
+                        {% elif inventory.refresh.is_enabled and inventory.outdated %}
+                        <span class="mt-1.5 block text-ink-3">Première actualisation dans les 5 minutes.</span>
+                        {% endif %}
+                    </span>
+                </label>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="panel overflow-hidden">
+            <h2 class="px-5 pt-4 pb-3 font-semibold">Ports en écoute</h2>
+            {% if inventory.ports %}
+            <div class="max-h-96 overflow-auto">
+                <table class="data-table">
+                    <thead class="sticky top-0 bg-surface shadow-[0_1px_0_var(--color-line)] [&_th]:border-b-0">
+                        <tr>
+                            <th scope="col" class="pl-5!">Port</th>
+                            <th scope="col">Programme</th>
+                            <th scope="col" class="pr-5!">Accessible depuis</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for port in inventory.ports %}
+                        {% set is_public = port.reachable_from == "toutes les adresses" %}
+                        <tr>
+                            <td class="pl-5! font-mono text-xs font-medium">{{ port.port }}/{{ port.protocol }}</td>
+                            <td class="font-mono text-xs text-ink-2">{{ port.process or "—" }}</td>
+                            <td class="pr-5!">
+                                <span class="flex items-center gap-2 text-xs {{ "text-ink" if is_public else "text-ink-3" }}">
+                                    {{ ui.icon("globe" if is_public else "lock", attrs={"class": "size-3.5"}) }} {{ port.reachable_from }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="px-5 pb-5 text-ink-3">Aucun port trouvé.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel overflow-hidden">
+            <h2 class="px-5 pt-4 pb-3 font-semibold">Comptes qui peuvent ouvrir une session</h2>
+            {% if inventory.accounts %}
+            <div class="overflow-x-auto">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="pl-5!">Compte</th>
+                            <th scope="col">UID</th>
+                            <th scope="col" class="pr-5!">Shell</th>
+                        </tr>
+                    </thead>
+                    <tbody class="font-mono text-xs">
+                        {% for account in inventory.accounts %}
+                        <tr>
+                            <td class="pl-5! font-medium">{{ account.name }}</td>
+                            <td class="text-ink-2 tabular-nums">{{ account.uid }}</td>
+                            <td class="pr-5! text-ink-2">{{ account.shell }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="px-5 pb-5 text-ink-3">Aucun compte trouvé.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="min-w-0">
+        <h2 class="border-b border-line pb-2.5 font-semibold">Matériel et système</h2>
+        <dl class="mt-4 flex flex-col gap-3">
+            {% for term, value in inventory.hardware %}
+            <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                <dt class="break-words text-ink-3">{{ term }}</dt>
+                <dd class="break-words">{{ value }}</dd>
+            </div>
+            {% endfor %}
+            {% for term, value in inventory.addresses %}
+            <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                <dt class="break-words text-ink-3">{{ term }}</dt>
+                <dd class="font-mono text-xs/5 break-all">{{ value }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+    </section>
+</div>
+{% endif %}

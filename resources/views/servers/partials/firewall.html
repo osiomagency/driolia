@@ -1,0 +1,304 @@
+{# The firewall of a server. Rendered alone inside #firewall-panel. #}
+{% import "components" as ui %}
+{% include "servers.partials.notices" %}
+{% set dialog = "m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" %}
+
+{# A button that takes a rule away. #}
+{% macro removal(action, server_id) %}
+<button type="button" class="btn btn-ghost btn-small shrink-0"
+        hx-post="{{ route("server_firewall_rules::destroy", server_id) }}"
+        hx-vals='{{ {"_method": "DELETE", "rule": action.rule}|tojson }}'
+        hx-target="#firewall-panel"
+        hx-disabled-elt="this"
+        hx-confirm="{{ action.question }}">
+    {{ action.verb }}
+</button>
+{% endmacro %}
+
+{% macro program_names(names) %}{{ names|join(", ") if names else "programme inconnu" }}{% endmacro %}
+
+{% if has_no_rights %}
+{% call ui.empty_state("lock", "Le panel n'a pas le droit de lire le pare-feu", "Il se connecte avec le compte " ~ account ~ ", et sudo lui demande un mot de passe. Autorise ce compte à se servir de sudo sans mot de passe, puis réessaie.") %}
+<button type="button" class="btn" hx-get="{{ route("server_firewalls::index", server_id) }}" hx-target="#firewall-panel">{{ ui.icon("refresh") }} Réessayer</button>
+{% endcall %}
+{% elif not reading %}
+<div>
+    <button type="button" class="btn" hx-get="{{ route("server_firewalls::index", server_id) }}" hx-target="#firewall-panel">{{ ui.icon("refresh") }} Réessayer</button>
+</div>
+{% else %}
+{% set state = reading.state %}
+{% set has_ufw = state in ["active", "open", "inactive"] %}
+{% set can_edit = has_ufw and can.manage_firewall %}
+
+{% if state == "active" %}
+{{ ui.state_panel("Le pare-feu est actif", "Tout ce qui n'est pas ouvert ci-dessous est bloqué.", "ok") }}
+{% elif state == "open" %}
+{% call ui.state_panel("Le pare-feu est actif, mais laisse tout entrer", "Sa règle par défaut accepte ce qu'aucune autre ne bloque.", "warn") %}
+{% if can_edit %}<button type="button" class="btn btn-primary" data-open-dialog="#enable-firewall-dialog">Bloquer par défaut</button>{% endif %}
+{% endcall %}
+{% elif state == "inactive" %}
+{% call ui.state_panel("Le pare-feu est inactif : tout ce qui écoute est joignable" if not reading.has_other_rules else "Le pare-feu est inactif", "Active-le pour ne laisser entrer que ce que tu choisis." if not reading.has_other_rules else "D'autres règles, plus bas, filtrent peut-être déjà ce serveur.", "warn") %}
+{% if can_edit %}<button type="button" class="btn btn-primary" data-open-dialog="#enable-firewall-dialog">Activer</button>{% endif %}
+{% endcall %}
+{% elif state == "firewalld" %}
+{{ ui.state_panel("firewalld protège ce serveur", "Le panel montre ses règles sans les modifier : il ne sait piloter qu'ufw.") }}
+{% else %}
+{% call ui.state_panel("Aucun pare-feu géré par le panel", "Tout ce qui écoute est joignable." if state == "missing" else "Ce serveur a déjà ses propres règles. Le panel les montre sans y toucher.", "warn" if state == "missing" else none) %}
+{% if reading.can_install and can.manage_firewall %}
+<button type="button" class="btn {{ "btn-primary" if state == "missing" }}"
+        hx-put="{{ route("server_firewalls::update", server_id) }}"
+        hx-vals='{"action": "install"}'
+        hx-target="#firewall-panel"
+        hx-disabled-elt="this"
+        hx-confirm="{{ "Installer ufw ? Il reste inactif tant que tu ne l'actives pas." if state == "missing" else "Installer ufw à côté des règles de ce serveur ? Elles restent en place, et s'ajouteront aux siennes une fois ufw actif : un port devra passer les deux." }}">Installer ufw</button>
+{% endif %}
+{% endcall %}
+{% endif %}
+
+<div class="grid items-start gap-x-10 gap-y-8{{ " xl:grid-cols-[minmax(0,1fr)_17.5rem]" if reading.tool or reading.install_obstacle }}">
+    <div class="flex min-w-0 flex-col gap-8">
+        <section class="flex flex-col gap-4">
+            {% call ui.section_header("Ports", "Ce que chacun pourra atteindre une fois le pare-feu actif." if state == "inactive" else none) %}
+            {% if can_edit %}
+            <button type="button" class="btn {{ "btn-primary" if state == "active" }}" data-open-dialog="#open-port-dialog" data-fill="{}">{{ ui.icon("plus") }} Ouvrir un port</button>
+            {% endif %}
+            {% endcall %}
+
+            {% if not reading.knows_listeners %}
+            {% call ui.alert("warn") %}La commande ss manque sur ce serveur : le panel ne voit pas quels programmes écoutent.{% endcall %}
+            {% endif %}
+
+            {% if reading.ports or reading.local_ports %}
+            {# On a phone each row stacks: port and program side by side, then who may use it. #}
+            <div class="panel overflow-hidden">
+                {% if reading.ports %}
+                <table class="data-table max-sm:block">
+                    <thead class="max-sm:sr-only">
+                        <tr>
+                            <th scope="col" class="pl-5!">Port</th>
+                            <th scope="col">Programme</th>
+                            <th scope="col">{{ "Qui pourra l'atteindre" if state == "inactive" else "Qui peut l'atteindre" }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="max-sm:block">
+                        {% for row in reading.ports %}
+                        <tr class="align-top max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:py-1">
+                            <td class="pt-3! pl-5! whitespace-nowrap sm:w-40">
+                                <span class="font-medium tabular-nums">{{ row.port }}</span>
+                                <span class="ml-1 text-xs text-ink-3">{{ row.protocol }}</span>
+                            </td>
+                            <td class="pt-3! max-sm:pl-0! sm:w-56">
+                                {% if row.programs %}
+                                <p class="break-words">{{ row.programs|join(", ") }}</p>
+                                {% elif row.is_listening %}
+                                <p class="text-ink-3">{{ "—" if row.port == "Tous les ports" else "Programme inconnu" }}</p>
+                                {% else %}
+                                <p class="text-ink-3">Rien n'écoute</p>
+                                {% endif %}
+                                {% if row.is_panel %}<span class="badge badge-accent mt-1">utilisé par le panel</span>{% endif %}
+                                {% if row.address %}<p class="text-xs text-ink-3">{% if row.address == "127.0.0.1" %}n'écoute que sur ce serveur{% else %}sur <span class="font-mono break-all">{{ row.address }}</span>{% endif %}</p>{% endif %}
+                            </td>
+                            <td class="pr-3! max-sm:col-span-2 max-sm:pt-0! max-sm:pl-5!">
+                                <ul class="flex flex-col gap-1.5">
+                                    {% for access in row.accesses %}
+                                    <li class="flex min-h-7 items-start justify-between gap-3">
+                                        <div class="min-w-0 pt-0.5">
+                                            <p class="flex items-center gap-2">
+                                                <span class="size-2 shrink-0 rounded-full {{ "bg-ok-fill" if access.level == "open" else "bg-accent" if access.level == "limited" else "bg-ink-3" if access.level == "blocked" else "border-[1.5px] border-ink-3" }}" aria-hidden="true"></span>
+                                                <span class="min-w-0 break-words{{ " text-ink-2" if access.level == "blocked" or access.level == "unknown" }}">{{ access.who }}</span>
+                                            </p>
+                                            {% if access.detail %}<p class="pl-4 text-xs break-words text-ink-3">{{ access.detail }}</p>{% endif %}
+                                        </div>
+                                        {% if can_edit %}
+                                        {% if access.removal %}
+                                        {{ removal(access.removal, server_id) }}
+                                        {% elif row.opening and access.level == "blocked" %}
+                                        <button type="button" class="btn btn-ghost btn-small shrink-0" data-open-dialog="#open-port-dialog" data-fill='{{ row.opening|tojson }}' aria-label="Ouvrir le port {{ row.port }} en {{ row.protocol }}">Ouvrir</button>
+                                        {% endif %}
+                                        {% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+
+                {% if reading.local_ports %}
+                <details class="group {{ "border-t border-line" if reading.ports }}">
+                    <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-ink-2 hover:bg-sunken/60 [&::-webkit-details-marker]:hidden">
+                        {{ ui.icon("chevron-right", attrs={"class": "transition-transform group-open:rotate-90"}) }}
+                        {{ reading.local_ports|length }} {{ "ports internes, hors d'atteinte du réseau" if reading.local_ports|length > 1 else "port interne, hors d'atteinte du réseau" }}
+                    </summary>
+                    <ul class="divide-y divide-line border-t border-line">
+                        {% for port in reading.local_ports %}
+                        <li class="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-2">
+                            <span class="w-20 whitespace-nowrap tabular-nums">{{ port.port }} <span class="ml-1 text-xs text-ink-3">{{ port.protocol }}</span></span>
+                            <span class="min-w-0 flex-1 break-words">{{ program_names(port.programs) }}</span>
+                            <span class="text-xs text-ink-3">{{ port.reason }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </details>
+                {% endif %}
+            </div>
+            {% if has_ufw and reading.has_other_rules %}
+            <p class="text-xs text-ink-3">Ce tableau ne compte pas les règles écrites à la main, plus bas.</p>
+            {% endif %}
+            {% else %}
+            {{ ui.empty_state("network", "Aucun port", "Aucun programme n'écoute, et aucune règle n'ouvre de port.") }}
+            {% endif %}
+        </section>
+
+        {% if has_ufw %}
+        <section class="flex flex-col gap-4">
+            {% call ui.section_header("Adresses bloquées") %}
+            {% if can_edit %}
+            <button type="button" class="btn" data-open-dialog="#block-address-dialog" data-fill="{}">{{ ui.icon("plus") }} Bloquer une adresse</button>
+            {% endif %}
+            {% endcall %}
+            <div class="panel overflow-hidden">
+                {% if reading.blocked %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="pl-5!">Adresse</th>
+                            <th scope="col" class="max-sm:hidden">Commentaire</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for address in reading.blocked %}
+                        <tr>
+                            <td class="pl-5!">
+                                <span class="font-mono text-xs break-all">{{ address.network }}</span>
+                                {% if address.is_late %}<p class="mt-0.5 text-xs text-warn">Atteint encore les ports ouverts avant elle. Bloque-la de nouveau pour la faire passer devant.</p>{% endif %}
+                                {% if address.comment %}<p class="text-xs break-words text-ink-3 sm:hidden">{{ address.comment }}</p>{% endif %}
+                            </td>
+                            <td class="break-words text-ink-2 max-sm:hidden">{{ address.comment or "—" }}</td>
+                            <td class="w-px pr-3! text-right">{% if can_edit %}{{ removal(address.removal, server_id) }}{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="px-5 py-4 text-ink-3">Aucune adresse bloquée.</p>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if reading.special_rules %}
+        <section class="flex flex-col gap-4">
+            {{ ui.section_header("Autres règles" if has_ufw else "Règles du serveur", "Trop particulières pour ce tableau, ou écrites à la main. Le panel les montre sans y toucher." if has_ufw else none) }}
+            <div class="panel divide-y divide-line overflow-hidden">
+                {% for rules in reading.special_rules %}
+                <div class="px-5 py-3">
+                    <h3 class="text-xs font-medium text-ink-3">{{ rules.origin }}</h3>
+                    <pre class="mt-1.5 max-h-80 overflow-auto font-mono text-xs/relaxed break-words whitespace-pre-wrap" tabindex="0">{{ rules.lines|join("\n") }}</pre>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+
+    <aside class="flex flex-col gap-6 text-sm">
+        {% if reading.has_docker and has_ufw %}
+        {% call ui.alert("warn") %}
+        <p class="font-medium">Docker passe à côté d'ufw</p>
+        <p class="mt-1 text-pretty">{{ "Les ports que ses conteneurs publient restent joignables, quoi que disent ces règles." if reading.docker_count else "Un port publié par un conteneur sera joignable, quoi que disent ces règles." }} Pour l'éviter, publie-les sur 127.0.0.1.</p>
+        {% endcall %}
+        {% endif %}
+
+        {% if reading.tool %}
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+            <dt class="text-ink-3">Outil</dt><dd class="text-right">{{ reading.tool }}</dd>
+            {% if has_ufw %}
+            <dt class="text-ink-3">Entrée par défaut</dt><dd class="text-right">{{ "Permise" if reading.incoming == "allow" else "Bloquée" }}</dd>
+            <dt class="text-ink-3">Sortie par défaut</dt><dd class="text-right">{{ "Permise" if reading.outgoing == "allow" else "Bloquée" }}</dd>
+            <dt class="text-ink-3">IPv6</dt><dd class="text-right">{{ "Filtré comme l'IPv4" if reading.has_ipv6 else "Bloqué en entier" }}</dd>
+            {% endif %}
+        </dl>
+        {% endif %}
+
+        {% if reading.install_obstacle %}
+        <p class="text-pretty text-ink-2">{{ reading.install_obstacle }}</p>
+        {% endif %}
+
+        {% if can_edit %}
+        <div>
+            <h3 class="font-semibold">Filet de sécurité</h3>
+            {% if reading.is_agent %}
+            <p class="mt-1 text-pretty text-ink-2">Si l'agent ne répond plus au panel, le serveur annule le changement tout seul après une minute.</p>
+            <p class="mt-2 text-pretty text-ink-2">Le panel n'a besoin d'aucun port ouvert ici. Garde quand même SSH ouvert si tu t'y connectes toi-même.</p>
+            {% else %}
+            <p class="mt-1 text-pretty text-ink-2">Si le panel ne peut plus se connecter, le serveur annule le changement tout seul après une minute.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if can_edit and state != "inactive" %}
+        <div>
+            <button type="button" class="btn btn-ghost btn-small -ml-2 text-ink-3"
+                    hx-put="{{ route("server_firewalls::update", server_id) }}"
+                    hx-vals='{"action": "disable"}'
+                    hx-target="#firewall-panel"
+                    hx-disabled-elt="this"
+                    hx-confirm="Désactiver le pare-feu de {{ server_name }} ? Tout ce qui écoute deviendra joignable. Les règles sont gardées.">Désactiver le pare-feu</button>
+        </div>
+        {% endif %}
+    </aside>
+</div>
+
+{% if can_edit %}
+<dialog id="open-port-dialog" class="{{ dialog }}" aria-label="Ouvrir un port">
+    {% include "servers.partials.firewall-open-form" %}
+</dialog>
+<dialog id="block-address-dialog" class="{{ dialog }}" aria-label="Bloquer une adresse">
+    {% include "servers.partials.firewall-block-form" %}
+</dialog>
+{% if state != "active" %}
+<dialog id="enable-firewall-dialog" class="{{ dialog }}" aria-label="Activer le pare-feu">
+    <form class="flex flex-col gap-4 p-5" hx-put="{{ route("server_firewalls::update", server_id) }}" hx-target="#firewall-panel" hx-indicator="find button[type=submit]" hx-disabled-elt="find button[type=submit]">
+        <input type="hidden" name="action" value="enable">
+        <div>
+            <h2 class="section-title">Activer le pare-feu</h2>
+            <p class="mt-1 text-pretty text-ink-2">{{ "Coche ce qui doit rester joignable. Le reste sera bloqué, sauf ce qu'une règle ouvre déjà." if reading.candidates else "Tout sera bloqué, sauf ce que les règles ouvrent déjà." }}</p>
+        </div>
+
+        {% if reading.candidates or not reading.is_agent %}
+        <ul class="max-h-[50vh] divide-y divide-line overflow-y-auto rounded-control border border-line">
+            {% if not reading.is_agent %}
+            {% for port in reading.panel_ports %}
+            <li class="flex items-center gap-3 px-3 py-2.5">
+                {{ ui.icon("lock", attrs={"class": "text-ink-3"}) }}
+                <span class="w-20 whitespace-nowrap tabular-nums">{{ port }} <span class="ml-1 text-xs text-ink-3">TCP</span></span>
+                <span class="min-w-0 flex-1">SSH, utilisé par le panel</span>
+                <span class="text-xs text-ink-3">reste ouvert</span>
+            </li>
+            {% endfor %}
+            {% endif %}
+            {% for candidate in reading.candidates %}
+            <li>
+                <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-sunken/60">
+                    <input type="checkbox" name="open[]" value="{{ candidate.value }}" class="checkbox"{{ " checked" if candidate.is_ticked }}>
+                    <span class="w-20 whitespace-nowrap tabular-nums">{{ candidate.port }} <span class="ml-1 text-xs text-ink-3">{{ candidate.protocol }}</span></span>
+                    <span class="min-w-0 flex-1 break-words">{{ program_names(candidate.programs) }}</span>
+                </label>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <div class="-mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-rail px-5 py-3">
+            <button type="button" class="btn" data-close-dialog>Annuler</button>
+            <button type="submit" class="btn btn-primary">Activer</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+{% endif %}
+{% endif %}

@@ -1,0 +1,82 @@
+{% extends "layouts.app" %}
+{% set title = command.name if command.id else "Programmer une commande" %}
+
+{% block content %}
+{# An unticked checkbox is not submitted: once the form came back, its absence means "no". #}
+{% set is_enabled = old("is_enabled") if old("frequency") else command.is_enabled %}
+{% include "fleet.tabs" %}
+
+<div class="grid items-start gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <div>
+        <h2 class="section-title">{{ "Modifier la commande" if command.id else "Programmer une commande" }}</h2>
+        <p class="mt-1 max-w-prose text-pretty text-ink-2">Elle s'exécute avec le compte SSH ou l'agent de chaque serveur, sans personne pour répondre à une question, et a dix minutes pour finir.</p>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+        <form method="POST" action="{{ route("scheduled_commands::update", command.id) if command.id else route("scheduled_commands::store") }}" class="panel overflow-hidden">
+            {{ ui.form_fields("PUT" if command.id else "POST") }}
+
+            <div class="flex flex-col gap-5 p-5 sm:p-6">
+                {{ ui.field("name", "Nom", value=command.name, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Nettoyage de Docker", "required": true}) }}
+                {{ ui.field("command", "Commande", value=command.command, mono=true, attrs={"maxlength": 4000, "autocomplete": "off", "autocapitalize": "off", "spellcheck": "false", "placeholder": "docker system prune -f", "required": true}) }}
+                {{ ui.select("scope", "Où la lancer", options=[["all", "Tous les serveurs"]] if sees_every_server else [], groups=scopes, value=command.scope, empty="Choisis un serveur ou un groupe", attrs={"required": true}) }}
+            </div>
+
+            <div class="flex flex-col gap-5 border-t border-line p-5 sm:p-6">
+                <div class="grid items-start gap-5 sm:grid-cols-3">
+                    {{ ui.select("frequency", "Fréquence", options=frequencies, value=command.frequency, attrs={"data-toggles": "[data-when]"}) }}
+                    <div data-when="weekly">{{ ui.select("weekday", "Jour", options=weekdays, value=command.weekday) }}</div>
+                    <div data-when="monthly">{{ ui.field("month_day", "Jour du mois", type="number", value=command.month_day, hint="De 1 à 28.", attrs={"min": 1, "max": 28}) }}</div>
+                    {{ ui.field("time", "Heure", type="time", value=command.time, hint="Toutes les heures : seules les minutes comptent.", attrs={"required": true}) }}
+                </div>
+                <label class="flex cursor-pointer items-center gap-2 self-start font-medium">
+                    <input type="checkbox" name="is_enabled" value="1" class="checkbox"{{ " checked" if is_enabled }}> Commande active
+                </label>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <a href="{{ route("scheduled_commands::index") }}" class="btn btn-ghost">Annuler</a>
+                <button type="submit" class="btn btn-primary">{{ "Enregistrer" if command.id else "Programmer" }}</button>
+            </div>
+        </form>
+
+        {% if command.id %}
+        <div class="flex flex-wrap gap-2">
+            <form method="POST" action="{{ route("scheduled_command_runs::store", command.id) }}" data-confirm="Lancer « {{ command.name }} » maintenant ?">
+                {{ ui.form_fields() }}
+                <button type="submit" class="btn">{{ ui.icon("play") }} Lancer maintenant</button>
+            </form>
+            <form method="POST" action="{{ route("scheduled_commands::destroy", command.id) }}" data-confirm="Supprimer « {{ command.name }} » ?">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn btn-danger">Supprimer la commande</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if command.id %}
+<section class="flex flex-col gap-3">
+    {{ ui.section_header("Derniers passages") }}
+    {% if logs %}
+    <div class="panel divide-y divide-line overflow-hidden">
+        {% for log in logs %}
+        <details class="group">
+            <summary class="flex cursor-pointer list-none items-center gap-x-4 px-5 py-2.5 -outline-offset-2 transition-colors hover:bg-sunken/60 [&::-webkit-details-marker]:hidden">
+                {{ ui.icon("chevron-right", attrs={"class": "text-ink-3 transition-transform group-open:rotate-90"}) }}
+                <span class="min-w-0 flex-1 truncate font-medium">{{ log.server_name }}</span>
+                {{ ui.command_result(log) }}
+                <time class="text-right text-xs whitespace-nowrap text-ink-3 sm:w-28" datetime="{{ log.created_at }}">{{ log.created_at|ago }}</time>
+            </summary>
+            <div class="px-5 pt-1 pb-4 sm:pl-13">
+                <pre class="terminal-output max-h-[28rem]">{{ log.output or "Aucune sortie." }}</pre>
+            </div>
+        </details>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-ink-3">Elle n'a pas encore été lancée.</p>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

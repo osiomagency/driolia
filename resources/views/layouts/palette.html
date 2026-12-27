@@ -1,0 +1,60 @@
+{# Goes to any page or server from the keyboard: Ctrl K, a few letters, Enter. #}
+<dialog data-palette aria-label="Recherche" class="mx-auto mt-[12vh] mb-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float">
+    <div data-filter-list class="flex max-h-[min(32rem,70vh)] flex-col">
+        <div class="flex items-center gap-3 border-b border-line px-4">
+            {{ ui.icon("search", attrs={"class": "text-ink-3"}) }}
+            <input type="text" data-filter-input autofocus autocomplete="off" spellcheck="false" aria-label="Rechercher un serveur, une page" placeholder="Rechercher un serveur, une page…"
+                   class="h-13 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3">
+            <kbd class="kbd" aria-hidden="true">Échap</kbd>
+        </div>
+
+        <div class="overflow-y-auto p-2">
+            {% if navigation_servers %}
+            <section class="[&:not(:has(a:not([hidden])))]:hidden">
+                <h2 class="px-2.5 pt-2 pb-1 text-xs font-medium text-ink-3">Serveurs</h2>
+                {% for navigation_server in navigation_servers %}
+                <a href="{{ route("servers::show", navigation_server.id) }}" data-filter-item class="palette-item">
+                    <span class="flex size-4 items-center justify-center">{{ ui.status_dot(navigation_server.status) }}</span>
+                    <span class="truncate">{{ navigation_server.name }}</span>
+                    {% for id, name in server_groups if id and id == navigation_server.server_group_id %}
+                    <span class="ml-auto max-w-40 truncate text-xs font-normal text-ink-3">{{ name }}</span>
+                    {% endfor %}
+                </a>
+                {% endfor %}
+            </section>
+            {% endif %}
+            {% for heading, entries in [
+                ["Pages", [
+                    ["grid", "Vue d'ensemble", route("servers::index"), true],
+                    ["alert", "Problèmes", route("problems::index"), true],
+                    ["chart", "Analyses", route("analytics::index"), true],
+                    ["activity", "Sondes", route("monitors::index"), true],
+                    ["shield", "Sécurité des serveurs", route("security_reports::index"), can.read_security],
+                    ["settings", "Mon compte", route("accounts::edit"), true],
+                    ["key", "API et jetons", route("api_tokens::index"), true],
+                    ["book", "Documentation de l'API", route("api_docs::index"), true],
+                ]],
+                ["Réglages", [
+                    ["bell", "Règles d'alerte", route("alert_rules::index"), can.manage_alert_rules],
+                    ["mail", "Canaux de notification", route("channels::index"), can.manage_channels],
+                    ["folder", "Groupes de serveurs", route("server_groups::index"), can.manage_groups or can.manage_maintenance],
+                    ["clock", "Commandes programmées", route("scheduled_commands::index"), can.schedule_commands],
+                    ["users", "Accès", route("users::index"), can.manage_users],
+                    ["shield", "Rôles", route("roles::index"), can.manage_roles],
+                ]],
+                ["Actions", [
+                    ["plus", "Ajouter un serveur", route("servers::create"), can.manage_servers],
+                    ["terminal", "Lancer une commande groupée", route("fleet::show"), can.run_commands],
+                ]],
+            ] %}
+            <section class="[&:not(:has(a:not([hidden])))]:hidden">
+                <h2 class="px-2.5 pt-3 pb-1 text-xs font-medium text-ink-3">{{ heading }}</h2>
+                {% for icon_name, label, url, is_open in entries if is_open %}
+                <a href="{{ url }}" data-filter-item class="palette-item">{{ ui.icon(icon_name, attrs={"class": "text-ink-3"}) }} {{ label }}</a>
+                {% endfor %}
+            </section>
+            {% endfor %}
+            <p data-palette-empty hidden class="px-2.5 py-8 text-center text-ink-3">Aucun résultat.</p>
+        </div>
+    </div>
+</dialog>

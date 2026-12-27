@@ -1,0 +1,79 @@
+{# Variables: events (a list of EventRow, see handlers/access_events.rs), kind and account (the filters), accounts
+   ([id, name] pairs), page, last_page, previous_url, next_url, timezone. #}
+{% extends "layouts.app" %}
+{% set title = "Journal des accès" %}
+
+{% block content %}
+{% include "users.tabs" %}
+
+{% set columns = "lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)_8.5rem] lg:gap-x-5" %}
+
+<section class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <nav class="flex max-w-full gap-0.5 overflow-x-auto rounded-control bg-sunken p-0.5" aria-label="Type d'événement">
+            {% for key, label in [["", "Tout"], ["sign_ins", "Connexions"], ["refusals", "Refus"], ["changes", "Changements"]] %}
+            <a href="{{ route("access_events::index") }}?kind={{ key }}{% if account %}&amp;account={{ account }}{% endif %}"{% if (kind or "") == key %} aria-current="page"{% endif %}
+               class="flex h-7.5 items-center rounded-[0.25rem] px-3.5 font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-panel pointer-coarse:h-9">{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <form method="GET" class="flex min-w-0 items-center gap-1">
+            {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+            <label for="account" class="sr-only">Compte</label>
+            <select id="account" name="account" class="input h-8.5 w-auto max-w-56 rounded-full font-medium pointer-coarse:h-10 {{ "border-accent text-accent" if account else "border-dashed text-ink-2 shadow-none" }}" data-submit-on-change>
+                <option value="">Tous les comptes</option>
+                {% for id, name in accounts %}<option value="{{ id }}"{{ " selected" if id == account }}>{{ name }}</option>{% endfor %}
+            </select>
+            {% if account %}
+            <a href="{{ route("access_events::index") }}{% if kind %}?kind={{ kind }}{% endif %}" class="btn btn-ghost btn-icon" aria-label="Effacer le filtre" title="Effacer le filtre">{{ ui.icon("x") }}</a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if not events %}
+    {% if kind or account %}
+    {{ ui.empty_state("search", "Rien ne correspond à ces filtres.") }}
+    {% else %}
+    {{ ui.empty_state("clock", "Rien pour l'instant.", "Les connexions, les refus et les changements d'accès s'inscrivent ici.") }}
+    {% endif %}
+    {% else %}
+    <div class="panel overflow-hidden">
+        <div class="hidden border-b border-line px-5 py-2 text-xs font-medium text-ink-3 lg:grid {{ columns }}" aria-hidden="true">
+            {% for column in ["Compte", "Événement", "Origine", "Quand"] %}<span>{{ column }}</span>{% endfor %}
+        </div>
+        <ul class="divide-y divide-line">
+            {% for event in events %}
+            <li class="grid gap-x-3 gap-y-1 px-5 py-3 {{ columns }} {{ "bg-bad-soft/50" if event.is_refusal }}">
+                <div class="min-w-0">
+                    <p class="truncate font-medium" title="{{ event.name or event.email or "" }}">
+                        {%- if event.name %}{{ event.name }}{% elif event.email %}<span class="font-normal text-ink-2">{{ event.email }}</span>{% elif event.is_refusal %}<span class="font-normal text-ink-2">{{ "Plusieurs adresses" if event.attempts > 1 else "Adresse illisible" }}</span>{% else %}<span class="font-normal text-ink-2">Machine du panel</span>{% endif -%}
+                    </p>
+                    {% if event.email and event.name %}<p class="truncate text-xs text-ink-3">{{ event.email }}</p>
+                    {% elif event.email and event.is_refusal %}<p class="text-xs text-ink-3">Aucun compte à cette adresse</p>{% endif %}
+                </div>
+                <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {% if event.is_refusal %}<span class="badge badge-bad">{{ event.label }}</span>{% else %}<span>{{ event.label }}</span>{% endif %}
+                        {% if event.attempts > 1 %}<span class="font-medium text-bad tabular-nums">{{ event.attempts }} fois</span>{% endif %}
+                    </p>
+                    {% if event.detail %}<p class="mt-0.5 text-pretty break-words {{ "text-ink-2" if event.is_refusal else "text-ink-3" }}">{{ event.detail }}</p>{% endif %}
+                </div>
+                <div class="min-w-0 text-ink-2">
+                    {% if event.ip %}
+                    <p class="font-mono text-xs break-all">{{ event.ip }}</p>
+                    <p class="truncate text-xs text-ink-3">{{ event.browser }}</p>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-ink-3" title="{{ event.happened_at|moment }} ({{ timezone }})">
+                    {{ event.happened_at|ago }}
+                    {% if event.attempts > 1 %}<span class="block">depuis {{ event.started_at|moment }}</span>{% endif %}
+                </p>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    {{ ui.pager(page, last_page, previous_url=previous_url, next_url=next_url) }}
+    <p class="text-xs text-pretty text-ink-3">Gardé un an. Les refus répétés d'une même origine se regroupent, et ceux de la liste d'adresses autorisées ne s'inscrivent pas.</p>
+    {% endif %}
+</section>
+{% endblock %}

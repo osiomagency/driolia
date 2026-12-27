@@ -1,0 +1,999 @@
+{
+    "uid": "driolia-serveurs",
+    "title": "Driolia, serveurs",
+    "tags": [
+        "driolia"
+    ],
+    "editable": true,
+    "graphTooltip": 1,
+    "schemaVersion": 41,
+    "version": 1,
+    "refresh": "1m",
+    "timezone": "browser",
+    "time": {
+        "from": "now-24h",
+        "to": "now"
+    },
+    "timepicker": {},
+    "annotations": {
+        "list": []
+    },
+    "links": [],
+    "fiscalYearStartMonth": 0,
+    "templating": {
+        "list": [
+            {
+                "name": "datasource",
+                "label": "Panel",
+                "type": "datasource",
+                "query": "driolia-panel-datasource",
+                "regex": "",
+                "hide": 0,
+                "includeAll": false,
+                "multi": false,
+                "options": [],
+                "refresh": 1,
+                "current": {}
+            },
+            {
+                "name": "group",
+                "label": "Groupe",
+                "type": "query",
+                "datasource": {
+                    "type": "driolia-panel-datasource",
+                    "uid": "${datasource}"
+                },
+                "query": {
+                    "refId": "driolia-group",
+                    "queryType": "groups"
+                },
+                "definition": "",
+                "refresh": 1,
+                "sort": 0,
+                "hide": 0,
+                "includeAll": true,
+                "multi": false,
+                "options": [],
+                "current": {
+                    "text": "All",
+                    "value": "$__all"
+                },
+                "regex": "",
+                "skipUrlSync": false,
+                "allValue": "*"
+            },
+            {
+                "name": "server",
+                "label": "Serveur",
+                "type": "query",
+                "datasource": {
+                    "type": "driolia-panel-datasource",
+                    "uid": "${datasource}"
+                },
+                "query": {
+                    "refId": "driolia-server",
+                    "queryType": "servers",
+                    "group": "$group"
+                },
+                "definition": "",
+                "refresh": 1,
+                "sort": 0,
+                "hide": 0,
+                "includeAll": true,
+                "multi": true,
+                "options": [],
+                "current": {
+                    "text": [
+                        "All"
+                    ],
+                    "value": [
+                        "$__all"
+                    ]
+                },
+                "regex": "",
+                "skipUrlSync": false
+            }
+        ]
+    },
+    "panels": [
+        {
+            "id": 1,
+            "title": "Serveurs",
+            "type": "table",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 24,
+                "h": 8
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "state",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "cpu.usage",
+                        "memory.used_percent",
+                        "disk.used_percent",
+                        "system.uptime"
+                    ]
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {},
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Serveur"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Voir ce serveur seul",
+                                        "url": "/d/${__dashboard.uid}?var-datasource=${datasource}&var-server=${__data.fields.Identifiant}&${__url_time_range}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "État"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "color-text"
+                                }
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 100
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Groupe"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 130
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Processeur utilisé"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "gauge",
+                                    "mode": "basic",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "displayName",
+                                "value": "Processeur"
+                            },
+                            {
+                                "id": "max",
+                                "value": 100
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "green",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "orange",
+                                            "value": 80
+                                        },
+                                        {
+                                            "color": "red",
+                                            "value": 90
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "thresholds"
+                                }
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 150
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Mémoire utilisée"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "gauge",
+                                    "mode": "basic",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "displayName",
+                                "value": "Mémoire"
+                            },
+                            {
+                                "id": "max",
+                                "value": 100
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "green",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "orange",
+                                            "value": 80
+                                        },
+                                        {
+                                            "color": "red",
+                                            "value": 90
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "thresholds"
+                                }
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 150
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Espace disque utilisé"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "gauge",
+                                    "mode": "basic",
+                                    "valueDisplayMode": "text"
+                                }
+                            },
+                            {
+                                "id": "displayName",
+                                "value": "Disque"
+                            },
+                            {
+                                "id": "max",
+                                "value": 100
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "green",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "orange",
+                                            "value": 80
+                                        },
+                                        {
+                                            "color": "red",
+                                            "value": 90
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "thresholds"
+                                }
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 150
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Identifiant"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.hideFrom.viz",
+                                "value": true
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Allumé depuis"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 130
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Dernier contact"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 165
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            },
+            "description": "Leur état actuel, quelle que soit la période choisie. Le disque est le plus rempli du serveur."
+        },
+        {
+            "id": 2,
+            "title": "Joignables",
+            "type": "state-timeline",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 8,
+                "w": 24,
+                "h": 5
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "up"
+                    ],
+                    "statistic": "lowest"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "red",
+                                "value": null
+                            },
+                            {
+                                "color": "green",
+                                "value": 1
+                            }
+                        ]
+                    },
+                    "custom": {
+                        "fillOpacity": 75,
+                        "lineWidth": 0,
+                        "spanNulls": false
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byType",
+                            "options": "number"
+                        },
+                        "properties": [
+                            {
+                                "id": "displayName",
+                                "value": "${__field.labels.source}"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showValue": "never",
+                "mergeValues": true,
+                "rowHeight": 0.8,
+                "legend": {
+                    "showLegend": false,
+                    "displayMode": "list",
+                    "placement": "bottom"
+                },
+                "tooltip": {
+                    "mode": "single"
+                }
+            },
+            "description": "Rouge dès qu'un relevé a échoué, vide sans relevé."
+        },
+        {
+            "id": 3,
+            "title": "Processeur",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 13,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "cpu.usage"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    },
+                    "max": 100
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 4,
+            "title": "Mémoire",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 13,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "memory.used_percent"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    },
+                    "max": 100
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 5,
+            "title": "Espace disque",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 22,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "disk.used_percent"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    },
+                    "max": 100
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 6,
+            "title": "Lecture et écriture des disques",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 22,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "io.read",
+                        "io.write"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 7,
+            "title": "Réseau",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 31,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "net.in",
+                        "net.out"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 8,
+            "title": "Charge par cœur, sur 5 min",
+            "type": "timeseries",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 31,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "servers",
+                    "servers": [
+                        "$server"
+                    ],
+                    "metrics": [
+                        "load.per_core"
+                    ],
+                    "statistic": "average"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineWidth": 1.5,
+                        "fillOpacity": 8,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "lineInterpolation": "linear"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull",
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            }
+        },
+        {
+            "id": 9,
+            "title": "Problèmes en cours",
+            "type": "table",
+            "datasource": {
+                "type": "driolia-panel-datasource",
+                "uid": "${datasource}"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 40,
+                "w": 24,
+                "h": 8
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "driolia-panel-datasource",
+                        "uid": "${datasource}"
+                    },
+                    "queryType": "problems",
+                    "servers": [
+                        "$server"
+                    ],
+                    "problems": "open",
+                    "withMonitors": true
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {},
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Gravité"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "color-text"
+                                }
+                            },
+                            {
+                                "id": "custom.width",
+                                "value": 130
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Début"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 170
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Durée"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 120
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Source"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 150
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Problème"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 230
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Détail"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.width",
+                                "value": 320
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "État"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.hideFrom.viz",
+                                "value": true
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Fin"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.hideFrom.viz",
+                                "value": true
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            },
+            "description": "Ceux des serveurs choisis et de toutes les sondes, quelle que soit la période."
+        }
+    ]
+}

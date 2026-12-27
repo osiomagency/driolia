@@ -1,0 +1,14 @@
+<div class="flex flex-col gap-4">
+    <h1 class="page-title">Accès</h1>
+
+    <nav class="flex gap-6 overflow-x-auto border-b border-line" aria-label="Accès au panel">
+        {% for url, path, label, is_open in [
+            [route("users::index"), "/users", "Comptes", can.manage_users],
+            [route("roles::index"), "/roles", "Rôles", can.manage_roles],
+            [route("access_rules::edit"), "/access-rules", "Règles de connexion", can.manage_users],
+            [route("access_events::index"), "/access-log", "Journal", can.manage_users],
+        ] if is_open %}
+        <a href="{{ url }}" class="tab"{% if current_path is startingwith(path) %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+</div>

@@ -1,0 +1,75 @@
+{# The Docker containers of a server. Rendered alone inside #containers-panel. #}
+{% import "components" as ui %}
+{% include "servers.partials.notices" %}
+
+{% if containers %}
+{% set running_count = containers|selectattr("state", "equalto", "running")|list|length %}
+<section class="flex flex-col gap-4">
+    {{ ui.section_header(containers|length ~ (" conteneurs" if containers|length > 1 else " conteneur"), running_count ~ " en marche") }}
+
+    {# On a phone each row becomes a small grid: name and state, ports, then the actions. #}
+    <div class="panel overflow-hidden">
+        <table class="data-table max-sm:block">
+            <thead class="max-sm:sr-only">
+                <tr>
+                    <th scope="col" class="pl-5!">Conteneur</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Ports</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody class="max-sm:block">
+                {% for container in containers %}
+                {% set is_running = container.state == "running" %}
+                {% set status = container.status or container.state %}
+                {% set reference = container.name or container.id %}
+                {% set needs_attention = container.state == "restarting" or "(unhealthy)" in status %}
+                <tr class="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <td class="w-full max-w-0 pl-5! max-sm:max-w-none">
+                        <p class="truncate font-mono text-xs font-medium" title="{{ reference }}">{{ reference }}</p>
+                        <p class="mt-0.5 truncate font-mono text-xs text-ink-3" title="{{ container.image }}">{{ container.image }}</p>
+                    </td>
+                    <td>
+                        <span class="badge {{ "badge-warn" if needs_attention else "badge-ok" if is_running }}">{{ status }}</span>
+                    </td>
+                    <td class="font-mono text-xs text-ink-2 max-sm:col-span-2 max-sm:py-0! max-sm:pl-5! sm:whitespace-nowrap{{ " max-sm:hidden" if not container.ports }}">
+                        {% for port in (container.ports or "—")|split(", ") %}
+                        <p class="max-sm:break-all">{{ port }}</p>
+                        {% endfor %}
+                    </td>
+                    <td class="pr-3! max-sm:col-span-2 max-sm:pt-1! max-sm:pl-3!">
+                        {% if can.control_services or can.read_logs %}
+                        <div class="flex gap-0.5 sm:justify-end">
+                            {% if can.control_services %}
+                            {% for action, label in ([["restart", "Redémarrer"], ["stop", "Arrêter"]] if is_running else [["start", "Démarrer"]]) %}
+                            <button type="button" class="btn btn-ghost btn-small"
+                                    hx-post="{{ route("server_containers::store", server_id) }}"
+                                    hx-vals='{{ {"container": reference, "action": action}|tojson }}'
+                                    hx-target="#containers-panel"
+                                    hx-disabled-elt="this"
+                                    {% if action != "start" %}hx-confirm="{{ label }} {{ reference }} ?"{% endif %}>
+                                {{ label }}
+                            </button>
+                            {% endfor %}
+                            {% endif %}
+                            {% if can.read_logs %}
+                            <button type="button" class="btn btn-ghost btn-small"
+                                    hx-get="{{ route("server_containers::show", server_id) }}"
+                                    hx-vals='{{ {"container": reference}|tojson }}'
+                                    hx-target="#logs-content"
+                                    data-open-dialog="#logs-dialog">
+                                Journal
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% elif not failure %}
+{{ ui.empty_state("box", "Aucun conteneur Docker sur ce serveur.") }}
+{% endif %}

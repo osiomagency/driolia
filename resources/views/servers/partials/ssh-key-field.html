@@ -1,0 +1,4 @@
+{# The field where a public key is pasted. `is_replacement` empties the one of an open page. #}
+<textarea id="ssh-public-key" name="public_key" rows="4" required spellcheck="false" autocomplete="off" autocapitalize="off"
+          class="input font-mono text-xs break-all" placeholder="ssh-ed25519 AAAA… mon-ordinateur"
+          aria-describedby="ssh-public-key-hint ssh-key-refusal"{% if is_replacement %} hx-swap-oob="true"{% endif %}></textarea>

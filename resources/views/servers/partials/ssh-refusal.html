@@ -1,0 +1,6 @@
+{# Why a dialog of the tab "Accès SSH" was refused. Rendered alone inside the message of this dialog. #}
+{{ reason }}
+{% if clears_key %}
+{% set is_replacement = true %}
+{% include "servers.partials.ssh-key-field" %}
+{% endif %}

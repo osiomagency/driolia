@@ -1,0 +1,86 @@
+{# Variables: group (ServerGroup, or none for a new one), servers, a list of {id, name, is_member, other_group}. #}
+{% extends "layouts.app" %}
+{% set title = group.name if group else "Créer un groupe" %}
+
+{% block content %}
+{# Unticked boxes are not submitted: once the form came back, the ones that did are the only ones ticked. #}
+{% set came_back = old("name") %}
+{% set ticked = old("servers", [])|map("string")|list if came_back else [] %}
+{{ ui.page_header("Créer un groupe" if not group else "Modifier " ~ group.name if can.manage_groups else group.name) }}
+
+<div class="flex max-w-2xl flex-col gap-4">
+    {% if can.manage_groups %}
+    <form method="POST" action="{{ route("server_groups::update", group.id) if group else route("server_groups::store") }}" class="panel overflow-hidden">
+        {{ ui.form_fields("PUT" if group else "POST") }}
+
+        <div class="flex flex-col gap-5 p-5 sm:p-6">
+            {{ ui.field("name", "Nom", value=group.name if group else none, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Production", "required": true}) }}
+
+            {% if servers %}
+            <fieldset class="min-w-0">
+                <legend class="text-sm font-medium">Serveurs du groupe</legend>
+                <div class="mt-1.5 grid max-h-80 gap-0.5 overflow-y-auto rounded-control border border-line p-1.5 sm:grid-cols-2">
+                    {% for server in servers %}
+                    {% set is_ticked = server.id|string in ticked if came_back else server.is_member %}
+                    <label class="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 text-ink-2 transition-colors hover:bg-sunken has-checked:font-medium has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent pointer-coarse:min-h-11">
+                        <input type="checkbox" name="servers[]" value="{{ server.id }}" class="checkbox outline-none"{{ " checked" if is_ticked }}>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate" title="{{ server.name }}">{{ server.name }}</span>
+                            {% if server.other_group %}<span class="block truncate text-xs font-normal text-ink-3">quittera {{ server.other_group }}</span>{% endif %}
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            {% else %}
+            <p class="text-ink-2">Tu n'as pas encore de serveur. Tu choisiras le groupe en ajoutant chacun d'eux.</p>
+            {% endif %}
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <a href="{{ route("server_groups::index") }}" class="btn btn-ghost">Annuler</a>
+            <button type="submit" class="btn btn-primary">{{ "Enregistrer" if group else "Créer le groupe" }}</button>
+        </div>
+    </form>
+
+    {% endif %}
+
+    {% if member_count and can.manage_maintenance %}
+    <section class="panel flex flex-col gap-4 p-5 sm:p-6">
+        <div>
+            <h2 class="section-title">Maintenance</h2>
+            {% if silenced_count %}
+            <p class="mt-1 text-pretty text-ink-2">Alertes suspendues sur {{ silenced_count }} serveur{{ "s" if silenced_count > 1 }} du groupe, sur {{ member_count }}.</p>
+            {% else %}
+            <p class="mt-1 text-pretty text-ink-2">Suspends les alertes de tous les serveurs du groupe le temps d'une intervention. Les métriques et les problèmes restent enregistrés.</p>
+            {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <form method="POST" action="{{ route("server_group_maintenances::store", group.id) }}" class="flex flex-wrap items-center gap-2" role="group" aria-label="Suspendre les alertes pendant">
+                {{ ui.form_fields() }}
+                <span class="mr-1 w-full font-medium sm:w-auto" aria-hidden="true">Suspendre pendant</span>
+                {% for hours, label in durations %}
+                <button type="submit" name="hours" value="{{ hours }}" class="btn">{{ label }}</button>
+                {% endfor %}
+            </form>
+            {% if silenced_count %}
+            <form method="POST" action="{{ route("server_group_maintenances::destroy", group.id) }}">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn">{{ ui.icon("play") }} Reprendre les alertes</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if group and can.manage_groups %}
+    {% set lost = [] %}
+    {% if rule_count %}{% set lost = lost + [rule_count ~ (" règles d'alerte" if rule_count > 1 else " règle d'alerte")] %}{% endif %}
+    {% if scheduled_count %}{% set lost = lost + [scheduled_count ~ (" commandes programmées" if scheduled_count > 1 else " commande programmée")] %}{% endif %}
+    <form method="POST" action="{{ route("server_groups::destroy", group.id) }}" data-confirm="Supprimer le groupe « {{ group.name }} » ? Ses serveurs restent dans le panel.{% if lost %} Seront aussi supprimées : {{ lost|join(" et ") }}.{% endif %}">
+        {{ ui.form_fields("DELETE") }}
+        <button type="submit" class="btn btn-danger">Supprimer le groupe</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

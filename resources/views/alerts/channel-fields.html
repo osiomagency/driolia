@@ -1,0 +1,29 @@
+{# What each type of channel needs, and nothing else: the groups that are not chosen are neither shown nor sent.
+   Variables: types (pairs of a ChannelType and its label). #}
+{% import "components" as ui %}
+{% set fields = {
+    "email": {"label": "Adresse e-mail", "type": "email", "placeholder": "equipe@exemple.fr"},
+    "discord": {"label": "URL du webhook", "placeholder": "https://discord.com/api/webhooks/…",
+        "hint": "Dans Discord : paramètres du salon, Intégrations, Webhooks."},
+    "slack": {"label": "URL du webhook", "placeholder": "https://hooks.slack.com/services/…",
+        "hint": "Dans Slack : ajoute « Incoming Webhooks » à une application, puis copie son URL."},
+    "telegram": {"label": "Identifiant de la conversation", "placeholder": "-1001234567890",
+        "hint": "Un nombre, ou @nom pour un canal public.",
+        "token": "Jeton du bot", "token_hint": "@BotFather le donne à la création du bot.", "needs_token": true},
+    "ntfy": {"label": "Adresse du sujet", "placeholder": "https://ntfy.sh/mon-sujet",
+        "token": "Jeton d'accès (facultatif)", "token_hint": "Seulement si le sujet est protégé."},
+    "webhook": {"label": "URL", "placeholder": "https://exemple.fr/alertes",
+        "hint": "Elle reçoit chaque alerte en JSON, par une requête POST.",
+        "token": "Jeton (facultatif)", "token_hint": "Envoyé dans l'en-tête Authorization: Bearer."},
+} %}
+{% set chosen = old("type", types[0][0])|string %}
+{% for kind, label in types %}
+{% set is_chosen = kind|string == chosen %}
+{% set field = fields[kind] %}
+<fieldset class="grid min-w-0 items-start gap-5 sm:col-span-2{{ " sm:grid-cols-2" if field.token }}" data-channel-fields data-when="{{ kind }}" aria-label="{{ label }}"{{ " hidden disabled" if not is_chosen }}>
+    {{ ui.field("target", field.label, id="target-" ~ kind, type=field.type or "text", hint=field.hint, fresh=not is_chosen, attrs={"autocomplete": "off", "spellcheck": "false", "placeholder": field.placeholder, "maxlength": 2048, "required": true}) }}
+    {% if field.token %}
+    {{ ui.field("token", field.token, id="token-" ~ kind, type="password", hint=field.token_hint, fresh=not is_chosen, attrs={"autocomplete": "off", "maxlength": 500, "required": field.needs_token or false}) }}
+    {% endif %}
+</fieldset>
+{% endfor %}

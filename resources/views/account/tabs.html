@@ -1,0 +1,13 @@
+<div class="flex flex-col gap-4">
+    <h1 class="page-title">Mon compte</h1>
+
+    <nav class="flex gap-6 overflow-x-auto border-b border-line" aria-label="Mon compte">
+        {% for url, path, label in [
+            [route("accounts::edit"), "/account", "Profil"],
+            [route("account_sign_ins::index"), "/account/sign-in", "Connexion"],
+            [route("account_devices::index"), "/account/devices", "Appareils"],
+        ] %}
+        <a href="{{ url }}" class="tab"{% if current_path == path %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+</div>

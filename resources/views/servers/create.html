@@ -1,0 +1,46 @@
+{# Variables: panel_is_reachable (bool). #}
+{% extends "layouts.app" %}
+{% set title = "Ajouter un serveur" %}
+
+{% block content %}
+<div class="flex w-full max-w-3xl flex-col gap-8">
+    {{ ui.page_header("Ajouter un serveur", "Choisis comment le panel le joint, puis lance dessus la commande qu'il te donne.") }}
+
+    <ol class="flex flex-col">
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-4 pb-10" aria-current="step">
+            <span class="absolute top-9 bottom-2 left-3.5 hidden w-px bg-line sm:block" aria-hidden="true"></span>
+            <span class="flex size-7 items-center justify-center rounded-full bg-accent-fill text-sm font-semibold text-white tabular-nums">1</span>
+            <h2 class="section-title">Décrire le serveur</h2>
+
+            <form method="POST" action="{{ route("servers::store") }}" class="panel col-span-2 sm:col-span-1 sm:col-start-2">
+                <div class="flex flex-col gap-5 p-5 sm:p-6">
+                    {{ ui.form_fields() }}
+
+                    {% with server = none, host_is_optional = panel_is_reachable %}
+                    {% include "servers.partials.form-fields" %}
+                    {% endwith %}
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 rounded-b-panel border-t border-line bg-rail px-5 py-4 sm:px-6">
+                    <button type="submit" class="btn btn-primary">Créer et afficher la commande</button>
+                    <a href="{{ route("servers::index") }}" class="btn btn-ghost">Annuler</a>
+                </div>
+            </form>
+        </li>
+
+        {% for step in [
+            ["Lancer la commande", "Tu la colles dans un terminal ouvert sur le serveur. Elle autorise la clé SSH du panel, ou installe l'agent."],
+            ["Vérifier la connexion", "Le panel relève les premières métriques."],
+        ] %}
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4{{ " pb-8" if not loop.last }}">
+            {% if not loop.last %}<span class="absolute top-9 bottom-2 left-3.5 w-px bg-line" aria-hidden="true"></span>{% endif %}
+            <span class="flex size-7 items-center justify-center rounded-full border border-line-strong bg-surface text-sm font-medium text-ink-3 tabular-nums">{{ loop.index + 1 }}</span>
+            <div class="pt-1">
+                <h2 class="font-medium text-ink-2">{{ step[0] }}</h2>
+                <p class="mt-0.5 text-ink-3">{{ step[1] }}</p>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+{% endblock %}

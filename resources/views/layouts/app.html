@@ -1,0 +1,152 @@
+{# Signed-in pages. Set `title`, fill the `content` block. The other variables come from the `share_layout` middleware. #}
+{% import "components" as ui %}
+<!DOCTYPE html>
+<html lang="fr">
+{% include "layouts.head" %}
+<body class="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]" hx-headers='{"X-CSRF-TOKEN": "{{ csrf_token() }}"}'>
+    <a href="#content" class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50">Aller au contenu</a>
+
+    <div class="fixed inset-0 z-30 hidden bg-black/50 data-open:block lg:hidden" data-sidebar-scrim></div>
+
+    <aside id="sidebar" class="invisible fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col gap-5 border-r border-line bg-rail p-3 transition-transform data-open:visible data-open:translate-x-0 data-open:shadow-float lg:visible lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0">
+        <div class="flex h-9 items-center justify-between px-2">
+            <a href="{{ route("servers::index") }}" class="rounded-control">{{ ui.brand() }}</a>
+            <button type="button" class="btn btn-ghost btn-icon lg:hidden" data-sidebar-toggle aria-controls="sidebar" aria-label="Fermer le menu">
+                {{ ui.icon("x") }}
+            </button>
+        </div>
+
+        <nav class="flex min-h-0 flex-1 flex-col gap-6" aria-label="Navigation principale">
+            <div class="flex flex-col gap-0.5">
+                <a href="{{ route("servers::index") }}" class="nav-item"{% if current_path == "/" %} aria-current="page"{% endif %}>
+                    {{ ui.icon("grid") }} Vue d'ensemble
+                </a>
+                <a href="{{ route("problems::index") }}" class="nav-item"{% if current_path is startingwith("/problems") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("alert") }} Problèmes
+                    {{ ui.problem_count(open_problem_count) }}
+                </a>
+                <a href="{{ route("analytics::index") }}" class="nav-item"{% if current_path is startingwith("/analytics") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("chart") }} Analyses
+                </a>
+                <a href="{{ route("monitors::index") }}" class="nav-item"{% if current_path is startingwith("/monitors") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("activity") }} Sondes
+                </a>
+                {% if can.run_commands or can.schedule_commands %}
+                <a href="{{ route("fleet::show") if can.run_commands else route("scheduled_commands::index") }}" class="nav-item"{% if current_path is startingwith("/fleet") or current_path is startingwith("/scheduled-commands") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("terminal") }} Commandes
+                </a>
+                {% endif %}
+                {% if can.read_security %}
+                <a href="{{ route("security_reports::index") }}" class="nav-item"{% if current_path is startingwith("/security") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("shield") }} Sécurité
+                </a>
+                {% endif %}
+                {% if can.manage_alert_rules or can.manage_channels or can.manage_custom_metrics %}
+                <a href="{{ route("alert_rules::index") if can.manage_alert_rules else route("channels::index") if can.manage_channels else route("custom_metrics::index") }}" class="nav-item"{% if current_path is startingwith("/alert-rules") or current_path is startingwith("/channels") or current_path is startingwith("/custom-metrics") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("bell") }} Alertes
+                </a>
+                {% endif %}
+                {% if can.manage_users or can.manage_roles %}
+                <a href="{{ route("users::index") if can.manage_users else route("roles::index") }}" class="nav-item"{% if current_path is startingwith("/users") or current_path is startingwith("/roles") or current_path is startingwith("/access-") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("users") }} Accès
+                </a>
+                {% endif %}
+            </div>
+
+            <div class="flex min-h-0 flex-col gap-1">
+                <div class="flex items-center justify-between pr-1 pl-2.5">
+                    <h2 class="text-xs font-medium text-ink-3">Serveurs</h2>
+                    <div class="flex">
+                        {% if can.manage_groups or can.manage_maintenance %}
+                        <a href="{{ route("server_groups::index") }}" class="btn btn-ghost btn-small w-7 px-0" aria-label="Gérer les groupes" title="Gérer les groupes"{% if current_path is startingwith("/server-groups") %} aria-current="page"{% endif %}>
+                            {{ ui.icon("folder") }}
+                        </a>
+                        {% endif %}
+                        {% if can.manage_servers %}
+                        <a href="{{ route("servers::create") }}" class="btn btn-ghost btn-small w-7 px-0" aria-label="Ajouter un serveur" title="Ajouter un serveur">
+                            {{ ui.icon("plus") }}
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1 py-0.5">
+                    {% macro server_links(servers) %}
+                    <ul class="flex flex-col gap-0.5">
+                        {% for server in servers %}
+                        <li>
+                            <a href="{{ route("servers::show", server.id) }}" class="nav-item"{% if current_path == "/servers/" ~ server.id %} aria-current="page"{% endif %}>
+                                {{ ui.status_dot(server.status, attrs={"id": "nav-status-" ~ server.id}) }}
+                                <span class="truncate">{{ server.name }}</span>
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endmacro %}
+                    {% if not navigation_servers %}
+                    <p class="px-2.5 py-1 text-xs text-ink-3">Aucun serveur ajouté.</p>
+                    {% elif server_groups|length == 1 %}
+                    {{ server_links(navigation_servers) }}
+                    {% else %}
+                    {% for id, name in server_groups %}
+                    {% set members = navigation_servers|selectattr("server_group_id", "eq", id)|list %}
+                    {% if members %}
+                    {# A closed group still says that one of its servers is offline. #}
+                    <details open class="group/nav" data-nav-group="{{ id or "none" }}">
+                        <summary class="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-xs font-medium text-ink-3 transition-colors hover:bg-ink/5 hover:text-ink pointer-coarse:h-10 [&::-webkit-details-marker]:hidden">
+                            {{ ui.icon("chevron-right", attrs={"class": "size-3 transition-transform group-open/nav:rotate-90"}) }}
+                            <span class="min-w-0 flex-1 truncate">{{ name }}</span>
+                            <span class="hidden size-2 shrink-0 rounded-full bg-bad-fill group-[:not([open]):has(li_.bg-bad-fill)]/nav:block" title="Un serveur est hors ligne"></span>
+                            <span class="tabular-nums">{{ members|length }}</span>
+                        </summary>
+                        {{ server_links(members) }}
+                    </details>
+                    {% endif %}
+                    {% endfor %}
+                    {# Before the first paint, like the theme. See the listener in app.js. #}
+                    <script nonce="{{ csp_nonce() }}">
+                        try {
+                            const closed = JSON.parse(localStorage.getItem('closed-groups') ?? '[]');
+                            document.querySelectorAll('[data-nav-group]').forEach((group) => {
+                                group.open = !closed.includes(group.dataset.navGroup) || group.querySelector('[aria-current]') !== null;
+                            });
+                        } catch {}
+                    </script>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+
+    </aside>
+
+    <div class="flex min-w-0 flex-col">
+        {% include "layouts.topbar" %}
+
+        <main id="content" class="mx-auto flex w-full max-w-[80rem] flex-col gap-8 px-4 pt-4 pb-16 sm:px-8 lg:pt-6">
+            {% if collector_is_stopped %}
+            {% call ui.alert("warn") %}
+                <p class="font-medium">La collecte automatique est arrêtée.</p>
+                <p class="mt-1">
+                    L'historique et les alertes n'avancent que tant qu'une page du panel est ouverte.
+                    Lance <code class="inline-code">{{ collector_command() }}</code> sur la machine du panel.
+                </p>
+            {% endcall %}
+            {% endif %}
+
+            {% if session("status") %}{% call ui.alert("ok") %}{{ session("status") }}{% endcall %}{% endif %}
+            {% if error("connection") %}{% call ui.alert("bad") %}{{ error("connection") }}{% endcall %}{% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    {% include "layouts.palette" %}
+
+    {# The fade under the line of a chart, shared by all of them. #}
+    <svg class="absolute size-0" aria-hidden="true">
+        <linearGradient id="area-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--color-accent)" stop-opacity="0.22" />
+            <stop offset="1" stop-color="var(--color-accent)" stop-opacity="0" />
+        </linearGradient>
+    </svg>
+</body>
+</html>

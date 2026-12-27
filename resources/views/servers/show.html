@@ -1,0 +1,138 @@
+{% extends "layouts.app" %}
+
+{% macro loading(text) %}
+<p class="flex items-center gap-2.5 text-ink-3" role="status">{{ ui.icon("refresh", attrs={"class": "motion-safe:animate-spin"}) }} {{ text }}</p>
+{% endmacro %}
+
+{% block content %}
+<div class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h1 class="page-title max-w-full truncate">{{ server.name }}</h1>
+                {{ ui.status_badge(server.status, attrs={"id": "server-status"}) }}
+                {% if server.maintenance_until %}
+                <span class="badge">{{ ui.icon("pause", attrs={"class": "size-3"}) }} Alertes suspendues, reprise {{ server.maintenance_until|ago }}</span>
+                {% endif %}
+            </div>
+            <div class="mt-1 flex items-center gap-1.5">
+                {% if server.address %}
+                <p id="server-address" class="min-w-0 font-mono text-[0.8125rem] break-all text-ink-2">{{ server.address }}</p>
+                <button type="button" class="btn btn-ghost btn-small text-ink-3" data-copy="#server-address" title="Copier l'adresse">Copier</button>
+                {% else %}
+                <p class="text-ink-2">{{ server.connection_label }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <form method="POST" action="{{ route("server_checks::store", server.id) }}">
+                {{ ui.form_fields() }}
+                <button type="submit" class="btn">{{ ui.icon("refresh") }} Tester la connexion</button>
+            </form>
+            {% if can.reboot_servers and server.accepts_commands %}
+            <form method="POST" action="{{ route("server_reboots::store", server.id) }}"
+                  data-confirm="Redémarrer {{ server.name }} dans une minute ? Tout ce qui tourne dessus sera interrompu.">
+                {{ ui.form_fields() }}
+                <button type="submit" class="btn btn-danger">{{ ui.icon("power") }} Redémarrer</button>
+            </form>
+            {% endif %}
+        </div>
+    </header>
+
+    {# The line is a shadow so that the mark of the current tab covers it. #}
+    <nav class="flex gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-line)] scroll-px-8 [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4 [&_[aria-current=page]]:[scroll-initial-target:nearest] [&_a]:-outline-offset-2" aria-label="Sections du serveur">
+        {% for section in sections %}
+        <a href="{{ route("servers::show", server.id, tab=section.tabs[0][0]) }}"{% if section.is_open %} aria-current="page"{% endif %} class="tab">
+            {{ section.label }}
+        </a>
+        {% endfor %}
+    </nav>
+
+    {% for section in sections if section.is_open and section.tabs|length > 1 %}
+    {{ ui.sub_tabs(section.tabs, tab, route("servers::show", server.id), section.label) }}
+    {% endfor %}
+</div>
+
+{% if refusal %}{% call ui.alert("warn") %}{{ refusal }}{% endcall %}{% endif %}
+
+{% if tab == "services" %}
+<div id="services-panel" class="flex flex-col gap-4" hx-get="{{ route("server_services::index", server.id) }}" hx-trigger="load">
+    {{ loading("Lecture des services…") }}
+</div>
+{% elif tab == "containers" %}
+<div id="containers-panel" class="flex flex-col gap-4" hx-get="{{ route("server_containers::index", server.id) }}" hx-trigger="load">
+    {{ loading("Lecture des conteneurs…") }}
+</div>
+{% elif tab == "terminal" %}
+{% include "servers.partials.session" %}
+{% elif tab == "command" %}
+{% include "servers.partials.terminal" %}
+{% elif tab == "security" %}
+<div id="security-panel" class="flex scroll-mt-20 flex-col gap-6" hx-get="{{ route("server_security_checks::index", server.id) }}" hx-trigger="load">
+    {{ loading("Lecture du contrôle de sécurité…") }}
+</div>
+{% elif tab == "firewall" %}
+<div id="firewall-panel" class="flex scroll-mt-20 flex-col gap-6" hx-get="{{ route("server_firewalls::index", server.id) }}" hx-trigger="load">
+    {{ loading("Lecture du pare-feu…") }}
+</div>
+{% elif tab == "ssh_access" %}
+<div id="ssh-access-panel" class="flex scroll-mt-20 flex-col gap-6" hx-get="{{ route("server_ssh_accesses::index", server.id) }}" hx-trigger="load">
+    {{ loading("Lecture des accès SSH…") }}
+</div>
+{% elif tab == "metrics" %}
+{% include "servers.partials.metrics" %}
+{% elif tab == "inventory" %}
+{% if can.install_updates and server.accepts_commands %}
+{# Out of the panel, which is read again once the updates are installed. See setUpUpdates() in app.js. #}
+<section class="panel overflow-hidden" data-updates-output hidden>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
+        <h2 class="font-semibold">Installation des mises à jour</h2>
+        <span class="text-xs text-ink-3" role="status" data-updates-status></span>
+    </div>
+    <pre class="terminal-output max-h-96 min-h-13 rounded-none border-0 border-t" data-terminal-output tabindex="0"></pre>
+</section>
+{% endif %}
+<div id="inventory-panel" class="flex flex-col gap-6"{% if not inventory and server.accepts_commands %} hx-post="{{ route("server_inventories::store", server.id) }}" hx-trigger="load"{% endif %}>
+    {% if inventory %}
+    {% include "servers.partials.inventory" %}
+    {% elif not server.accepts_commands %}
+    <p class="text-ink-2">L'agent envoie l'inventaire à son démarrage, puis toutes les heures. Il n'est pas encore arrivé.</p>
+    {% else %}
+    {{ loading("Lecture de l'inventaire, jusqu'à une minute…") }}
+    {% endif %}
+</div>
+{% elif tab == "history" %}
+{% include "servers.partials.history" %}
+{% elif tab == "settings" %}
+{% include "servers.partials.settings" %}
+{% else %}
+{# The key facts, then the main column beside the properties. The last row takes what the properties need in height. #}
+<div class="grid items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_17.5rem] xl:grid-rows-[auto_auto_1fr]">
+    {% include "servers.partials.overview" %}
+
+    {% if not server.accepts_commands %}
+    <p class="max-w-prose text-pretty text-ink-3 xl:col-start-1 xl:row-start-3">
+        L'agent de ce serveur n'envoie que ses métriques : les processus, les services, Docker, le terminal, les mises à jour et le redémarrage ne sont pas disponibles.
+        {% if can.manage_servers %}<a href="{{ route("servers::show", server.id, tab="settings") }}" class="link">Changer la connexion</a>{% endif %}
+    </p>
+    {% else %}
+    <section class="panel min-w-0 overflow-hidden xl:col-start-1 xl:row-start-3">
+        <h2 class="px-5 pt-4 pb-3 font-semibold">Processus les plus gourmands</h2>
+        <div hx-get="{{ route("server_processes::index", server.id) }}" hx-trigger="load">
+            <div class="px-5 pb-5">{{ loading("Lecture des processus…") }}</div>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endif %}
+
+<dialog id="logs-dialog" class="m-auto w-[calc(100%-2rem)] max-w-4xl overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" aria-label="Journal">
+    <div id="logs-content" class="p-5">
+        {{ loading("Lecture du journal…") }}
+    </div>
+    <form method="dialog" class="flex justify-end border-t border-line bg-rail px-5 py-3">
+        <button type="submit" class="btn">Fermer</button>
+    </form>
+</dialog>
+{% endblock %}

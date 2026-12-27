@@ -1,0 +1,37 @@
+{# The search, then the account and its menu. On small screens, also the way into the navigation. #}
+<div class="sticky top-0 z-20 flex h-14 items-center gap-3 bg-canvas/90 px-4 backdrop-blur-sm sm:px-8">
+    <button type="button" class="btn btn-ghost btn-icon -ml-2 lg:hidden" data-sidebar-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Ouvrir le menu">
+        {{ ui.icon("menu", attrs={"class": "size-5"}) }}
+    </button>
+
+    <button type="button" data-palette-open aria-haspopup="dialog" aria-keyshortcuts="Control+K"
+            class="flex h-9 w-full max-w-md min-w-0 cursor-pointer items-center gap-2.5 rounded-control bg-sunken px-3 text-left text-ink-3 transition-colors hover:text-ink-2 pointer-coarse:h-10">
+        {{ ui.icon("search") }}
+        <span class="min-w-0 flex-1 truncate">Rechercher un serveur, une page…</span>
+        <span class="hidden gap-1 sm:flex" aria-hidden="true"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></span>
+    </button>
+
+    <button type="button" popovertarget="account-menu" aria-label="Mon compte" class="ml-auto shrink-0 cursor-pointer rounded-full">
+        {% if current_user.avatar %}
+        <img src="{{ current_user.avatar }}" alt="" class="size-8 rounded-full" referrerpolicy="no-referrer">
+        {% else %}
+        <span class="flex size-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent" aria-hidden="true">{{ current_user.name|first|upper }}</span>
+        {% endif %}
+    </button>
+</div>
+
+<div id="account-menu" popover class="fixed inset-auto top-13 right-4 m-0 w-64 rounded-panel border border-line bg-surface p-1.5 text-ink shadow-float sm:right-8">
+    <div class="px-2.5 pt-2 pb-3">
+        <p class="truncate font-medium">{{ current_user.name }}</p>
+        <p class="truncate text-xs text-ink-3">{{ current_user.email }}</p>
+    </div>
+    <div class="border-t border-line px-1 py-2.5">{{ ui.theme_switch() }}</div>
+    <div class="flex flex-col gap-0.5 border-t border-line pt-1.5">
+        <a href="{{ route("accounts::edit") }}" class="nav-item">{{ ui.icon("settings") }} Mon compte</a>
+        <a href="{{ route("api_tokens::index") }}" class="nav-item">{{ ui.icon("key") }} API</a>
+        <form method="POST" action="{{ route("sessions::destroy") }}">
+            {{ csrf_field() }}
+            <button type="submit" class="nav-item w-full cursor-pointer">{{ ui.icon("log-out") }} Se déconnecter</button>
+        </form>
+    </div>
+</div>

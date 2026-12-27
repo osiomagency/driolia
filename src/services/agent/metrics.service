@@ -1,0 +1,46 @@
+[Unit]
+Description=Agent Driolia (métriques seulement)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/bin/sh /usr/local/lib/driolia-agent/agent.sh
+Restart=always
+RestartSec=5
+User=driolia-agent
+Group=driolia-agent
+RuntimeDirectory=driolia-agent-metrics
+RuntimeDirectoryMode=0700
+UMask=0077
+
+# Les relevés passent après tout le reste, et leur mémoire est rendue au plus vite.
+Nice=15
+CPUWeight=10
+IOSchedulingClass=idle
+MemoryHigh=48M
+
+# Lire l'état du serveur, appeler le panel, et rien d'autre.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+# Pas « yes », qui cacherait la partition /home des métriques.
+ProtectHome=read-only
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

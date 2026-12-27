@@ -1,0 +1,125 @@
+{# Signed-out pages. Set `title`, `heading` and `subtitle`, fill the `form` block. `providers` lists [name, label] pairs. #}
+{% import "components" as ui %}
+<!DOCTYPE html>
+<html lang="fr">
+{% include "layouts.head" %}
+<style>
+    .ribbon {
+        position: absolute;
+        inset: 21% -5% 19%;
+        transform: skewY(-12deg);
+    }
+
+    .ribbon-cloth {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+    }
+
+    /* The underside, turned up along the lower edge. */
+    .ribbon-turn {
+        position: absolute;
+        right: 0;
+        bottom: -4.5rem;
+        width: 62%;
+        height: 7rem;
+        background: linear-gradient(90deg, var(--color-mesh-1) 10%, var(--color-mesh-3) 55%, var(--color-mesh-4));
+        clip-path: polygon(0 35.7%, 100% 0, 100% 100%);
+        opacity: 0.88;
+    }
+
+    .ribbon-light,
+    .ribbon-folds {
+        position: absolute;
+        inset: -12% -20%;
+    }
+
+    /* The `mesh` colors, laid out so that the yellow only ever meets the pink: over the indigo it turns grey. */
+    .ribbon-light {
+        background:
+            radial-gradient(22% 55% at 80% 92%, var(--color-mesh-4), transparent 85%),
+            radial-gradient(42% 120% at 84% 70%, var(--color-mesh-3) 25%, transparent 78%),
+            radial-gradient(38% 95% at 14% 12%, var(--color-mesh-2) 10%, transparent 74%),
+            var(--color-mesh-1);
+    }
+
+    /* Each fold has one sharp edge and one that melts away, like cloth catching the light. */
+    .ribbon-folds {
+        background:
+            linear-gradient(102deg, transparent 12%, oklch(1 0 0 / 0.3) 31%, transparent 31.1%),
+            linear-gradient(74deg, transparent 34%, oklch(1 0 0 / 0.22) 58%, transparent 58.1%),
+            linear-gradient(110deg, transparent 58%, oklch(1 0 0 / 0.34) 82%, transparent 82.1%);
+    }
+
+    .ribbon-cloth::after {
+        position: absolute;
+        inset: 0;
+        background: light-dark(transparent, oklch(0.178 0.028 272 / 0.3));
+        content: '';
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .ribbon-light {
+            animation: ribbon-drift 28s ease-in-out infinite alternate;
+        }
+
+        .ribbon-folds {
+            animation: ribbon-drift 40s ease-in-out infinite alternate-reverse;
+        }
+
+        @keyframes ribbon-drift {
+            from {
+                transform: translateX(-7%);
+            }
+
+            to {
+                transform: translateX(7%);
+            }
+        }
+    }
+</style>
+<body class="relative isolate flex min-h-screen flex-col overflow-x-clip">
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div class="ribbon">
+            <div class="ribbon-cloth">
+                <div class="ribbon-light"></div>
+                <div class="ribbon-folds"></div>
+            </div>
+            <div class="ribbon-turn"></div>
+        </div>
+    </div>
+
+    <header class="px-5 py-5 sm:px-8 sm:py-7">{{ ui.brand() }}</header>
+
+    <main class="flex flex-1 items-center justify-center px-4 py-4">
+        <div class="flex w-full max-w-md flex-col gap-7 rounded-panel border border-line bg-surface p-6 shadow-float sm:p-10">
+            <div>
+                <h1 class="page-title">{{ heading }}</h1>
+                <p class="mt-1.5 text-pretty text-ink-2">{{ subtitle }}</p>
+            </div>
+
+            <div class="flex flex-col gap-5">
+                {% if session("status") %}{% call ui.alert("ok") %}{{ session("status") }}{% endcall %}{% endif %}
+                {% if error("sso") %}{% call ui.alert("bad") %}{{ error("sso") }}{% endcall %}{% endif %}
+
+                {% block form %}{% endblock %}
+
+                {% if providers is defined and providers %}
+                <div class="flex items-center gap-3 text-xs text-ink-3">
+                    <span class="h-px flex-1 bg-line"></span> ou <span class="h-px flex-1 bg-line"></span>
+                </div>
+                <div class="flex flex-col gap-2.5">
+                    {% for provider in providers %}
+                    <a href="{{ route("social_logins::redirect", provider[0]) }}" class="btn h-11">Continuer avec {{ provider[1] }}</a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+
+    <footer class="flex justify-end px-5 py-5 sm:px-8 sm:py-7">
+        {{ ui.theme_switch(attrs={"class": "w-32"}) }}
+    </footer>
+</body>
+</html>

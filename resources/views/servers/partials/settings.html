@@ -1,0 +1,149 @@
+{# The settings tab of a connected server. Variables: server (Server), steps (ConnectionSteps, see services/connect_script.rs), agent (AgentState, see services/agent/install.rs). #}
+{% import "components" as ui %}
+{# Templates cannot read the clock, but a date still to come is always written "dans …". #}
+{% set is_in_maintenance = server.maintenance_until|ago is startingwith("dans ") %}
+{% set is_agent = server.connection != "ssh" %}
+{% set row = "grid gap-x-12 gap-y-5 py-10 lg:grid-cols-[17.5rem_minmax(0,1fr)]" %}
+{% set explanation = "mt-1 max-w-prose text-pretty text-ink-2" %}
+{# Each section goes with a permission of the role, so the first one is not always the same. #}
+<div class="flex flex-col divide-y divide-line *:first:pt-0!">
+    {% if can.manage_servers %}
+    <section class="{{ row }}">
+        <div>
+            {% if is_agent %}
+            <h2 class="section-title">Nom et groupe</h2>
+            <p class="{{ explanation }}">Comment ce serveur apparaît dans le panel.</p>
+            {% else %}
+            <h2 class="section-title">Adresse et compte</h2>
+            <p class="{{ explanation }}">Où et avec quel compte le panel se connecte en SSH.</p>
+            {% endif %}
+        </div>
+
+        <form method="POST" action="{{ route("servers::update", server.id) }}" class="panel min-w-0 overflow-hidden">
+            {{ ui.form_fields("PUT") }}
+
+            <div class="flex flex-col gap-5 p-5 sm:p-6">
+                {% with host_is_optional = false %}
+                {% include "servers.partials.form-fields" %}
+                {% endwith %}
+            </div>
+
+            <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </section>
+
+    {% endif %}
+
+    {% if can.manage_maintenance %}
+    <section class="{{ row }}">
+        <div>
+            <h2 class="section-title">Maintenance</h2>
+            {% if is_in_maintenance %}
+            <p class="{{ explanation }}">Les alertes de ce serveur sont suspendues, reprise {{ server.maintenance_until|ago }}.</p>
+            {% else %}
+            <p class="{{ explanation }}">Suspends les alertes le temps d'une intervention. Les métriques et les problèmes restent enregistrés.</p>
+            {% endif %}
+        </div>
+
+        {% if is_in_maintenance %}
+        <form method="POST" action="{{ route("server_maintenances::destroy", server.id) }}">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn">{{ ui.icon("play") }} Reprendre les alertes</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ route("server_maintenances::store", server.id) }}" class="flex flex-wrap content-start items-center gap-2" role="group" aria-label="Suspendre les alertes pendant">
+            {{ ui.form_fields() }}
+            <span class="mr-1 w-full font-medium sm:w-auto" aria-hidden="true">Suspendre pendant</span>
+            {% for hours, label in [[1, "1 heure"], [4, "4 heures"], [24, "1 jour"], [168, "7 jours"]] %}
+            <button type="submit" name="hours" value="{{ hours }}" class="btn">{{ label }}</button>
+            {% endfor %}
+        </form>
+        {% endif %}
+    </section>
+
+    {% endif %}
+
+    {% if can.manage_servers %}
+    {% if is_agent %}
+    {% include "servers.partials.agent-settings" %}
+    {% else %}
+    <section class="{{ row }}">
+        <div>
+            <h2 class="section-title">Clé du panel</h2>
+            <p class="{{ explanation }}">
+                Si le serveur a été réinstallé ou si la clé a été retirée, relance cette commande dessus en tant que
+                <code class="inline-code">{{ server.username }}</code>.
+            </p>
+        </div>
+        {{ ui.command_block("manual-command", steps.manual_command, attrs={"class": "min-w-0"}) }}
+    </section>
+
+    <section class="{{ row }}">
+        <div>
+            <h2 class="section-title">Empreinte SSH du serveur</h2>
+            <p class="{{ explanation }}">
+                Le panel retient l'identité présentée à la première connexion et refuse de se connecter si elle change.
+                Oublie-la seulement si tu sais pourquoi elle a changé, par exemple après une réinstallation.
+            </p>
+        </div>
+
+        <div class="flex min-w-0 flex-col items-start gap-4">
+            <p class="{{ "w-full rounded-control border border-line bg-rail px-4 py-3 font-mono text-xs/relaxed break-all text-ink-2" if server.host_key else "text-ink-3" }}">{{ server.host_key or "Aucune empreinte enregistrée." }}</p>
+            {% if server.host_key %}
+            <form method="POST" action="{{ route("server_host_keys::destroy", server.id) }}" data-confirm="Oublier l'empreinte SSH de {{ server.name }} ?">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn">Oublier l'empreinte</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="{{ row }}">
+        <div>
+            <h2 class="section-title">Passer par un agent</h2>
+            <p class="{{ explanation }}">
+                Un agent appelle le panel lui-même : plus besoin d'un port SSH accessible.
+                Le serveur garde son historique et reste en SSH jusqu'à l'installation. Le panel détruit alors sa clé SSH et ne peut plus passer que par l'agent.
+            </p>
+        </div>
+        <div class="flex min-w-0 flex-col gap-6">
+            {% if agent.install %}
+            {% include "servers.partials.agent-install" %}
+            {% endif %}
+            <form method="POST" action="{{ route("server_agents::store", server.id) }}" class="flex min-w-0 flex-col items-start gap-4">
+                {{ ui.form_fields() }}
+                {% with choices = ["agent", "metrics_agent"], chosen = agent.install.connection if agent.install else "agent" %}
+                {% include "servers.partials.connection-choice" %}
+                {% endwith %}
+                <button type="submit" class="btn">{{ "Recréer la commande" if agent.install else "Préparer l'installation" }}</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+    {% endif %}
+
+    {% if can.delete_servers %}
+    <section class="pt-10">
+        <div class="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 rounded-panel border border-bad/30 p-5 sm:p-6">
+            <div class="min-w-0 max-w-2xl">
+                <h2 class="section-title">Retirer ce serveur</h2>
+                <p class="mt-1 text-pretty text-ink-2">
+                    {% if is_agent %}
+                    Le serveur et son historique disparaissent du panel. Rien n'est modifié sur le serveur lui-même&nbsp;:
+                    son agent y reste, sans plus pouvoir contacter le panel, tant que tu ne le désinstalles pas.
+                    {% else %}
+                    Le serveur et son historique disparaissent du panel. Rien n'est modifié sur le serveur lui-même&nbsp;:
+                    la clé «&nbsp;driolia-panel&nbsp;» reste dans son fichier <code class="inline-code">authorized_keys</code> tant que tu ne l'enlèves pas.
+                    {% endif %}
+                </p>
+            </div>
+            <form method="POST" action="{{ route("servers::destroy", server.id) }}" class="min-w-0" data-confirm="Retirer {{ server.name }} du panel ?">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn btn-danger max-w-full shrink"><span class="truncate">Retirer {{ server.name }}</span></button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+</div>

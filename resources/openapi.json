@@ -1,0 +1,4652 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "API Driolia",
+        "version": "1",
+        "description": "Les données du panel, en lecture seule : l'API ne modifie rien.\n\n- **Jeton** : crée-le sur la page API du panel, puis clique sur « Authorize » et colle-le.\n- **Droits** : un jeton ne montre jamais plus que le rôle de son compte.\n- **Dates** : en UTC, au format ISO 8601.\n- **Limite** : 120 requêtes par minute et par compte."
+    },
+    "servers": [
+        {
+            "url": "/api/v1"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Général"
+        },
+        {
+            "name": "Serveurs"
+        },
+        {
+            "name": "Serveurs en direct",
+            "description": "Chaque appel interroge le serveur"
+        },
+        {
+            "name": "Historique"
+        },
+        {
+            "name": "Supervision"
+        },
+        {
+            "name": "Accès complet",
+            "description": "Avec un jeton à accès complet"
+        }
+    ],
+    "paths": {
+        "/me": {
+            "get": {
+                "tags": [
+                    "Général"
+                ],
+                "operationId": "getMe",
+                "summary": "Le compte et les droits du jeton",
+                "description": "À appeler en premier pour vérifier que le jeton marche.",
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/overview": {
+            "get": {
+                "tags": [
+                    "Général"
+                ],
+                "operationId": "getOverview",
+                "summary": "Le résumé du parc",
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Overview"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/metrics": {
+            "get": {
+                "tags": [
+                    "Général"
+                ],
+                "operationId": "listMetrics",
+                "summary": "Le nom et l'unité de chaque métrique",
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Metric"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/servers": {
+            "get": {
+                "tags": [
+                    "Serveurs"
+                ],
+                "operationId": "listServers",
+                "summary": "Les serveurs et leurs dernières métriques",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Seulement ceux dans cet état.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "online",
+                                "offline"
+                            ]
+                        },
+                        "x-example": "online"
+                    },
+                    {
+                        "name": "group",
+                        "in": "query",
+                        "description": "Seulement ceux de ce groupe. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page voulue.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        },
+                        "x-example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "current_page",
+                                        "last_page",
+                                        "per_page",
+                                        "total",
+                                        "from",
+                                        "to",
+                                        "path",
+                                        "first_page_url",
+                                        "last_page_url",
+                                        "next_page_url",
+                                        "prev_page_url",
+                                        "links"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Server"
+                                            }
+                                        },
+                                        "current_page": {
+                                            "type": "integer",
+                                            "description": "Page renvoyée.",
+                                            "example": 1
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "description": "Dernière page.",
+                                            "example": 3
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "Nombre total de lignes.",
+                                            "example": 124
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la première ligne. Null sur une page vide.",
+                                            "example": 1
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la dernière ligne.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "first_page_url": {
+                                            "type": "string",
+                                            "description": "Première page."
+                                        },
+                                        "last_page_url": {
+                                            "type": "string",
+                                            "description": "Dernière page."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Les pages, pour dessiner une pagination.",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/servers/{server}": {
+            "get": {
+                "tags": [
+                    "Serveurs"
+                ],
+                "operationId": "getServer",
+                "summary": "Un serveur, ses disques et son inventaire",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServerDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/server-groups": {
+            "get": {
+                "tags": [
+                    "Serveurs"
+                ],
+                "operationId": "listServerGroups",
+                "summary": "Les groupes et leurs serveurs",
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Group"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/services": {
+            "get": {
+                "tags": [
+                    "Serveurs en direct"
+                ],
+                "operationId": "listServices",
+                "summary": "Les services",
+                "description": "Lu en direct sur le serveur : 20 appels par minute au plus.",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Service"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Unreachable"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/containers": {
+            "get": {
+                "tags": [
+                    "Serveurs en direct"
+                ],
+                "operationId": "listContainers",
+                "summary": "Les conteneurs Docker",
+                "description": "Lu en direct sur le serveur : 20 appels par minute au plus.",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Container"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Unreachable"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/processes": {
+            "get": {
+                "tags": [
+                    "Serveurs en direct"
+                ],
+                "operationId": "listProcesses",
+                "summary": "Les processus les plus gourmands",
+                "description": "Lu en direct sur le serveur : 20 appels par minute au plus.",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Process"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Unreachable"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/services/logs": {
+            "get": {
+                "tags": [
+                    "Serveurs en direct"
+                ],
+                "operationId": "getServiceLogs",
+                "summary": "Le journal d'un service",
+                "description": "Lu en direct sur le serveur : 20 appels par minute au plus.\n\nDemande un jeton à accès complet et la permission « Lire les journaux ».",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "unit",
+                        "in": "query",
+                        "required": true,
+                        "description": "Nom complet du service.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "nginx.service"
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceLogs"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Unreachable"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/containers/logs": {
+            "get": {
+                "tags": [
+                    "Serveurs en direct"
+                ],
+                "operationId": "getContainerLogs",
+                "summary": "Le journal d'un conteneur",
+                "description": "Lu en direct sur le serveur : 20 appels par minute au plus.\n\nDemande un jeton à accès complet et la permission « Lire les journaux ».",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "container",
+                        "in": "query",
+                        "required": true,
+                        "description": "Nom ou identifiant du conteneur.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "web"
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContainerLogs"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Unreachable"
+                    }
+                }
+            }
+        },
+        "/history": {
+            "get": {
+                "tags": [
+                    "Historique"
+                ],
+                "operationId": "getHistory",
+                "summary": "Les courbes de plusieurs serveurs et sondes",
+                "description": "50 serveurs et sondes au plus à la fois. Ceux qui n'existent plus, ou que le compte ne voit pas, sont ignorés.",
+                "parameters": [
+                    {
+                        "name": "servers",
+                        "in": "query",
+                        "description": "Identifiants séparés par des virgules. Il en faut au moins un, ou une sonde.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "1,2"
+                    },
+                    {
+                        "name": "monitors",
+                        "in": "query",
+                        "description": "Identifiants séparés par des virgules. Exemple : `1`.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "x-example": "1"
+                    },
+                    {
+                        "name": "metrics",
+                        "in": "query",
+                        "required": true,
+                        "description": "Clés séparées par des virgules, 20 au plus. Une clé sans instance les couvre toutes.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "cpu.usage,disk.used_percent"
+                    },
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "description": "Période qui se termine maintenant, « 24h » par défaut. Ne se combine pas avec « from ».",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1h",
+                                "6h",
+                                "24h",
+                                "7d",
+                                "30d",
+                                "1y"
+                            ]
+                        },
+                        "x-example": "24h"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Début de la période, à la place de « range ». Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Fin de la période, maintenant par défaut. Demande « from ». Exemple : `2026-12-27T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-27T00:00:00Z"
+                    },
+                    {
+                        "name": "points",
+                        "in": "query",
+                        "description": "Points au plus par courbe, 240 par défaut. Demande « from ». Exemple : `120`.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 240
+                        },
+                        "x-example": 120
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Histories"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/history": {
+            "get": {
+                "tags": [
+                    "Historique"
+                ],
+                "operationId": "getServerHistory",
+                "summary": "Les courbes d'un serveur",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "metrics",
+                        "in": "query",
+                        "description": "Clés séparées par des virgules. Une clé sans instance les couvre toutes. Toutes les métriques par défaut.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "x-example": "cpu.usage,disk.used_percent"
+                    },
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "description": "Période qui se termine maintenant, « 24h » par défaut. Ne se combine pas avec « from ».",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1h",
+                                "6h",
+                                "24h",
+                                "7d",
+                                "30d",
+                                "1y"
+                            ]
+                        },
+                        "x-example": "24h"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Début de la période, à la place de « range ». Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Fin de la période, maintenant par défaut. Demande « from ». Exemple : `2026-12-27T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-27T00:00:00Z"
+                    },
+                    {
+                        "name": "points",
+                        "in": "query",
+                        "description": "Points au plus par courbe, 240 par défaut. Demande « from ». Exemple : `120`.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 240
+                        },
+                        "x-example": 120
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/History"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/monitors/{monitor}/history": {
+            "get": {
+                "tags": [
+                    "Historique"
+                ],
+                "operationId": "getMonitorHistory",
+                "summary": "Les courbes d'une sonde",
+                "parameters": [
+                    {
+                        "name": "monitor",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant de la sonde.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "metrics",
+                        "in": "query",
+                        "description": "Clés séparées par des virgules. Une clé sans instance les couvre toutes. Toutes les métriques par défaut.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "x-example": "cpu.usage,disk.used_percent"
+                    },
+                    {
+                        "name": "range",
+                        "in": "query",
+                        "description": "Période qui se termine maintenant, « 24h » par défaut. Ne se combine pas avec « from ».",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1h",
+                                "6h",
+                                "24h",
+                                "7d",
+                                "30d",
+                                "1y"
+                            ]
+                        },
+                        "x-example": "24h"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Début de la période, à la place de « range ». Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Fin de la période, maintenant par défaut. Demande « from ». Exemple : `2026-12-27T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-27T00:00:00Z"
+                    },
+                    {
+                        "name": "points",
+                        "in": "query",
+                        "description": "Points au plus par courbe, 240 par défaut. Demande « from ». Exemple : `120`.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 240
+                        },
+                        "x-example": 120
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/History"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/servers/{server}/samples": {
+            "get": {
+                "tags": [
+                    "Historique"
+                ],
+                "operationId": "listServerSamples",
+                "summary": "Tous les relevés d'un serveur",
+                "description": "Les plus anciens d'abord, pour les copier ailleurs. Suis « next_page_url » jusqu'à ce qu'il soit null.",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du serveur.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "resolution",
+                        "in": "query",
+                        "description": "Précision. Gardée 3 jours pour « minute », 15 pour « quarter », 100 pour « hour » et 3 ans pour « day ».",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "minute",
+                                "quarter",
+                                "hour",
+                                "day"
+                            ],
+                            "default": "minute"
+                        },
+                        "x-example": "hour"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Depuis cette date, comprise. Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Avant cette date, non comprise. Exemple : `2026-12-27T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-27T00:00:00Z"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "Donné par la page précédente dans « next_cursor ».",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "per_page",
+                                        "path",
+                                        "next_cursor",
+                                        "next_page_url",
+                                        "prev_cursor",
+                                        "prev_page_url"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Sample"
+                                            }
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "next_cursor": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "À donner dans « cursor » pour la suite. Null à la fin."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_cursor": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Pour revenir en arrière."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/monitors/{monitor}/samples": {
+            "get": {
+                "tags": [
+                    "Historique"
+                ],
+                "operationId": "listMonitorSamples",
+                "summary": "Tous les relevés d'une sonde",
+                "description": "Les plus anciens d'abord, pour les copier ailleurs. Suis « next_page_url » jusqu'à ce qu'il soit null.",
+                "parameters": [
+                    {
+                        "name": "monitor",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant de la sonde.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    },
+                    {
+                        "name": "resolution",
+                        "in": "query",
+                        "description": "Précision. Gardée 3 jours pour « minute », 15 pour « quarter », 100 pour « hour » et 3 ans pour « day ».",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "minute",
+                                "quarter",
+                                "hour",
+                                "day"
+                            ],
+                            "default": "minute"
+                        },
+                        "x-example": "hour"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Depuis cette date, comprise. Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Avant cette date, non comprise. Exemple : `2026-12-27T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-27T00:00:00Z"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "Donné par la page précédente dans « next_cursor ».",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "per_page",
+                                        "path",
+                                        "next_cursor",
+                                        "next_page_url",
+                                        "prev_cursor",
+                                        "prev_page_url"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Sample"
+                                            }
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "next_cursor": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "À donner dans « cursor » pour la suite. Null à la fin."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_cursor": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Pour revenir en arrière."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/monitors": {
+            "get": {
+                "tags": [
+                    "Supervision"
+                ],
+                "operationId": "listMonitors",
+                "summary": "Les sondes et leur dernier résultat",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Seulement ceux dans cet état.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "online",
+                                "offline"
+                            ]
+                        },
+                        "x-example": "online"
+                    },
+                    {
+                        "name": "server",
+                        "in": "query",
+                        "description": "Seulement celles de ce serveur. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page voulue.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        },
+                        "x-example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "current_page",
+                                        "last_page",
+                                        "per_page",
+                                        "total",
+                                        "from",
+                                        "to",
+                                        "path",
+                                        "first_page_url",
+                                        "last_page_url",
+                                        "next_page_url",
+                                        "prev_page_url",
+                                        "links"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Monitor"
+                                            }
+                                        },
+                                        "current_page": {
+                                            "type": "integer",
+                                            "description": "Page renvoyée.",
+                                            "example": 1
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "description": "Dernière page.",
+                                            "example": 3
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "Nombre total de lignes.",
+                                            "example": 124
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la première ligne. Null sur une page vide.",
+                                            "example": 1
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la dernière ligne.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "first_page_url": {
+                                            "type": "string",
+                                            "description": "Première page."
+                                        },
+                                        "last_page_url": {
+                                            "type": "string",
+                                            "description": "Dernière page."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Les pages, pour dessiner une pagination.",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/monitors/{monitor}": {
+            "get": {
+                "tags": [
+                    "Supervision"
+                ],
+                "operationId": "getMonitor",
+                "summary": "Une sonde",
+                "parameters": [
+                    {
+                        "name": "monitor",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant de la sonde.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Monitor"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/problems": {
+            "get": {
+                "tags": [
+                    "Supervision"
+                ],
+                "operationId": "listProblems",
+                "summary": "Les problèmes en cours et passés",
+                "description": "Les plus récents d'abord.",
+                "parameters": [
+                    {
+                        "name": "state",
+                        "in": "query",
+                        "description": "En cours et résolus par défaut.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "pending",
+                                "open",
+                                "resolved"
+                            ]
+                        },
+                        "x-example": "open"
+                    },
+                    {
+                        "name": "severity",
+                        "in": "query",
+                        "description": "Seulement cette gravité.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "info",
+                                "warning",
+                                "critical"
+                            ]
+                        },
+                        "x-example": "critical"
+                    },
+                    {
+                        "name": "server",
+                        "in": "query",
+                        "description": "Seulement ceux de ce serveur. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "monitor",
+                        "in": "query",
+                        "description": "Seulement ceux de cette sonde. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "since",
+                        "in": "query",
+                        "description": "Commencés ou résolus depuis cette date. Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page voulue.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        },
+                        "x-example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "current_page",
+                                        "last_page",
+                                        "per_page",
+                                        "total",
+                                        "from",
+                                        "to",
+                                        "path",
+                                        "first_page_url",
+                                        "last_page_url",
+                                        "next_page_url",
+                                        "prev_page_url",
+                                        "links"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Problem"
+                                            }
+                                        },
+                                        "current_page": {
+                                            "type": "integer",
+                                            "description": "Page renvoyée.",
+                                            "example": 1
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "description": "Dernière page.",
+                                            "example": 3
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "Nombre total de lignes.",
+                                            "example": 124
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la première ligne. Null sur une page vide.",
+                                            "example": 1
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la dernière ligne.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "first_page_url": {
+                                            "type": "string",
+                                            "description": "Première page."
+                                        },
+                                        "last_page_url": {
+                                            "type": "string",
+                                            "description": "Dernière page."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Les pages, pour dessiner une pagination.",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/problems/{problem}": {
+            "get": {
+                "tags": [
+                    "Supervision"
+                ],
+                "operationId": "getProblem",
+                "summary": "Un problème",
+                "parameters": [
+                    {
+                        "name": "problem",
+                        "in": "path",
+                        "required": true,
+                        "description": "Identifiant du problème.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "state"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/commands": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listCommands",
+                "summary": "Les commandes lancées et leur sortie",
+                "description": "Les plus récentes d'abord. La sortie peut contenir des secrets.\n\nUne session interactive y figure sous le nom « Session de terminal ». Rien de ce qui y est tapé ou affiché n'est enregistré : sa sortie dit seulement sa durée et sa fin.\n\nDemande un jeton à accès complet et la permission « Voir l'historique des commandes ».",
+                "parameters": [
+                    {
+                        "name": "server",
+                        "in": "query",
+                        "description": "Seulement sur ce serveur. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "scheduled_command",
+                        "in": "query",
+                        "description": "Seulement les passages de cette commande programmée. Exemple : `1`.",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "x-example": 1
+                    },
+                    {
+                        "name": "since",
+                        "in": "query",
+                        "description": "Depuis cette date. Exemple : `2026-12-26T00:00:00Z`.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "x-example": "2026-12-26T00:00:00Z"
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Lignes par page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        },
+                        "x-example": 50
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page voulue.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        },
+                        "x-example": 1
+                    }
+                ],
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "current_page",
+                                        "last_page",
+                                        "per_page",
+                                        "total",
+                                        "from",
+                                        "to",
+                                        "path",
+                                        "first_page_url",
+                                        "last_page_url",
+                                        "next_page_url",
+                                        "prev_page_url",
+                                        "links"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Command"
+                                            }
+                                        },
+                                        "current_page": {
+                                            "type": "integer",
+                                            "description": "Page renvoyée.",
+                                            "example": 1
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "description": "Dernière page.",
+                                            "example": 3
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Lignes par page.",
+                                            "example": 50
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "Nombre total de lignes.",
+                                            "example": 124
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la première ligne. Null sur une page vide.",
+                                            "example": 1
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Rang de la dernière ligne.",
+                                            "example": 50
+                                        },
+                                        "path": {
+                                            "type": "string",
+                                            "description": "Adresse sans paramètres."
+                                        },
+                                        "first_page_url": {
+                                            "type": "string",
+                                            "description": "Première page."
+                                        },
+                                        "last_page_url": {
+                                            "type": "string",
+                                            "description": "Dernière page."
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null à la fin de la liste."
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Null sur la première page."
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Les pages, pour dessiner une pagination.",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/scheduled-commands": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listScheduledCommands",
+                "summary": "Les commandes programmées",
+                "description": "Demande un jeton à accès complet et la permission « Gérer les commandes programmées ».",
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ScheduledCommand"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/alert-rules": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listAlertRules",
+                "summary": "Les règles d'alerte",
+                "description": "Demande un jeton à accès complet et la permission « Gérer les règles d'alerte ».",
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/AlertRule"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/custom-metrics": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listCustomMetrics",
+                "summary": "Les métriques personnalisées",
+                "description": "Demande un jeton à accès complet et la permission « Gérer les métriques personnalisées ».",
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CustomMetric"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/channels": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listChannels",
+                "summary": "Les canaux de notification",
+                "description": "Sans leurs secrets.\n\nDemande un jeton à accès complet et la permission « Gérer les canaux de notification ».",
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Channel"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        },
+        "/users": {
+            "get": {
+                "tags": [
+                    "Accès complet"
+                ],
+                "operationId": "listUsers",
+                "summary": "Les comptes du panel",
+                "description": "Demande un jeton à accès complet et la permission « Gérer les comptes ».",
+                "security": [
+                    {
+                        "token": [
+                            "full"
+                        ]
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/User"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "token": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "Un jeton créé sur la page API du panel. Il commence par « driolia_ »."
+            }
+        },
+        "responses": {
+            "Unauthorized": {
+                "description": "Jeton absent, expiré ou révoqué.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Unauthenticated."
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "Le jeton ou le rôle du compte ne permet pas cet appel.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Il manque une permission à ton rôle."
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Rien avec cet identifiant, ou le compte ne le voit pas.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Not Found"
+                        }
+                    }
+                }
+            },
+            "BadRequest": {
+                "description": "Le nom demandé manque ou n'est pas valide.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Bad Request"
+                        }
+                    }
+                }
+            },
+            "Invalid": {
+                "description": "Paramètre inconnu ou mal écrit.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ValidationError"
+                        }
+                    }
+                }
+            },
+            "TooManyRequests": {
+                "description": "Trop de requêtes. L'en-tête « Retry-After » donne les secondes à attendre.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Too Many Requests"
+                        }
+                    }
+                }
+            },
+            "Unreachable": {
+                "description": "Le serveur n'a pas répondu.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "message": "Le serveur est injoignable."
+                        }
+                    }
+                }
+            }
+        },
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "description": "Une erreur. En mode debug, le panel ajoute des champs pour aider à la corriger.",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Ce qui ne va pas.",
+                        "example": "Il manque une permission à ton rôle."
+                    }
+                },
+                "additionalProperties": true
+            },
+            "ValidationError": {
+                "type": "object",
+                "description": "Un paramètre inconnu ou mal écrit.",
+                "required": [
+                    "message",
+                    "errors"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "La première erreur.",
+                        "example": "Paramètre inconnu."
+                    },
+                    "errors": {
+                        "type": "object",
+                        "description": "Les messages, par paramètre.",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "example": {
+                            "statut": [
+                                "Paramètre inconnu."
+                            ]
+                        }
+                    }
+                }
+            },
+            "Status": {
+                "type": "string",
+                "enum": [
+                    "pending",
+                    "online",
+                    "offline"
+                ],
+                "description": "« pending » : jamais joint pour l'instant.",
+                "example": "online"
+            },
+            "Severity": {
+                "type": "string",
+                "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                ],
+                "description": "De la moins grave à la plus grave.",
+                "example": "warning"
+            },
+            "Operator": {
+                "type": "string",
+                "enum": [
+                    "above",
+                    "below"
+                ],
+                "description": "Sens du seuil : au-dessus ou en dessous.",
+                "example": "above"
+            },
+            "Unit": {
+                "type": "string",
+                "enum": [
+                    "count",
+                    "percent",
+                    "bytes",
+                    "bytes_per_second",
+                    "per_second",
+                    "milliseconds",
+                    "seconds",
+                    "duration",
+                    "days",
+                    "celsius",
+                    "state"
+                ],
+                "description": "Ce que compte la métrique. « state » vaut 1 ou 0, « duration » est en secondes.",
+                "example": "percent"
+            },
+            "Range": {
+                "type": "string",
+                "enum": [
+                    "1h",
+                    "6h",
+                    "24h",
+                    "7d",
+                    "30d",
+                    "1y"
+                ],
+                "description": "Période qui se termine maintenant. Absente quand l'appel donne « from ».",
+                "example": "24h"
+            },
+            "Metrics": {
+                "type": "object",
+                "description": "La dernière valeur de chaque métrique, par clé. « /metrics » donne le nom et l'unité de chacune.",
+                "additionalProperties": {
+                    "type": "number"
+                },
+                "example": {
+                    "up": 1,
+                    "cpu.usage": 12.4,
+                    "memory.used_percent": 47.2,
+                    "disk.used_percent[/]": 41
+                }
+            },
+            "Me": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "email",
+                    "role",
+                    "role_name",
+                    "permissions",
+                    "server_group_ids",
+                    "token"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nom du compte.",
+                        "example": "Camille"
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "Adresse e-mail du compte.",
+                        "example": "camille@example.com"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "admin",
+                            "viewer",
+                            "custom"
+                        ],
+                        "description": "« custom » pour un rôle créé dans le panel.",
+                        "example": "admin"
+                    },
+                    "role_name": {
+                        "type": "string",
+                        "description": "Nom du rôle.",
+                        "example": "Administrateur"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "description": "Les permissions du rôle.",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "manage_servers",
+                            "read_logs"
+                        ]
+                    },
+                    "server_group_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "Les seuls groupes que voit le compte. Null quand il voit tous les serveurs.",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "token": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Token"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            },
+            "Token": {
+                "type": "object",
+                "description": "Le jeton utilisé.",
+                "required": [
+                    "name",
+                    "scopes",
+                    "expires_at"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nom du jeton.",
+                        "example": "Sauvegarde"
+                    },
+                    "scopes": {
+                        "type": "array",
+                        "description": "« state », et « full » pour un accès complet.",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "state"
+                        ]
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Null pour un jeton sans expiration.",
+                        "example": "2027-12-27T11:00:00Z"
+                    }
+                }
+            },
+            "Overview": {
+                "type": "object",
+                "required": [
+                    "servers",
+                    "monitors",
+                    "open_problems",
+                    "collector_is_running"
+                ],
+                "properties": {
+                    "servers": {
+                        "$ref": "#/components/schemas/FleetSummary"
+                    },
+                    "monitors": {
+                        "type": "object",
+                        "description": "Les sondes actives.",
+                        "required": [
+                            "online",
+                            "offline",
+                            "pending"
+                        ],
+                        "properties": {
+                            "online": {
+                                "type": "integer",
+                                "description": "Sondes qui répondent.",
+                                "example": 4
+                            },
+                            "offline": {
+                                "type": "integer",
+                                "description": "Sondes en échec.",
+                                "example": 0
+                            },
+                            "pending": {
+                                "type": "integer",
+                                "description": "Sondes jamais lancées.",
+                                "example": 0
+                            }
+                        }
+                    },
+                    "open_problems": {
+                        "type": "object",
+                        "description": "Les problèmes en cours, par gravité.",
+                        "required": [
+                            "critical",
+                            "warning",
+                            "info"
+                        ],
+                        "properties": {
+                            "critical": {
+                                "type": "integer",
+                                "description": "Critiques.",
+                                "example": 0
+                            },
+                            "warning": {
+                                "type": "integer",
+                                "description": "Avertissements.",
+                                "example": 1
+                            },
+                            "info": {
+                                "type": "integer",
+                                "description": "Informations.",
+                                "example": 0
+                            }
+                        }
+                    },
+                    "collector_is_running": {
+                        "type": "boolean",
+                        "description": "Faux quand la collecte automatique est arrêtée : les chiffres ne sont alors plus à jour.",
+                        "example": true
+                    }
+                }
+            },
+            "FleetSummary": {
+                "type": "object",
+                "description": "Les totaux ne comptent que les serveurs en ligne.",
+                "required": [
+                    "online",
+                    "offline",
+                    "pending",
+                    "cores",
+                    "cpu_percent",
+                    "memory_used",
+                    "memory_total",
+                    "memory_percent",
+                    "disk_used",
+                    "disk_total",
+                    "disk_percent"
+                ],
+                "properties": {
+                    "online": {
+                        "type": "integer",
+                        "description": "Serveurs en ligne.",
+                        "example": 5
+                    },
+                    "offline": {
+                        "type": "integer",
+                        "description": "Serveurs hors ligne.",
+                        "example": 1
+                    },
+                    "pending": {
+                        "type": "integer",
+                        "description": "Serveurs jamais joints.",
+                        "example": 0
+                    },
+                    "cores": {
+                        "type": "integer",
+                        "description": "Cœurs au total.",
+                        "example": 40
+                    },
+                    "cpu_percent": {
+                        "type": "integer",
+                        "description": "Processeur utilisé, en %.",
+                        "example": 23
+                    },
+                    "memory_used": {
+                        "type": "number",
+                        "description": "Mémoire utilisée, en octets.",
+                        "example": 36400000000
+                    },
+                    "memory_total": {
+                        "type": "number",
+                        "description": "Mémoire totale, en octets.",
+                        "example": 68600000000
+                    },
+                    "memory_percent": {
+                        "type": "integer",
+                        "description": "Mémoire utilisée, en %.",
+                        "example": 53
+                    },
+                    "disk_used": {
+                        "type": "number",
+                        "description": "Disque utilisé, en octets.",
+                        "example": 989000000000
+                    },
+                    "disk_total": {
+                        "type": "number",
+                        "description": "Taille des disques, en octets.",
+                        "example": 3628000000000
+                    },
+                    "disk_percent": {
+                        "type": "integer",
+                        "description": "Disque utilisé, en %.",
+                        "example": 27
+                    }
+                }
+            },
+            "Metric": {
+                "type": "object",
+                "required": [
+                    "key",
+                    "name",
+                    "instance",
+                    "label",
+                    "unit",
+                    "group"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Clé complète, avec son instance.",
+                        "example": "disk.used_percent[/data]"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Clé sans l'instance.",
+                        "example": "disk.used_percent"
+                    },
+                    "instance": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Ce qui est mesuré quand il y en a plusieurs : disque, interface, conteneur.",
+                        "example": "/data"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Nom lisible.",
+                        "example": "Espace disque utilisé"
+                    },
+                    "unit": {
+                        "$ref": "#/components/schemas/Unit"
+                    },
+                    "group": {
+                        "type": "string",
+                        "description": "Famille de la métrique.",
+                        "example": "Disques"
+                    }
+                }
+            },
+            "Group": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "server_ids"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du groupe.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom du groupe.",
+                        "example": "Production"
+                    },
+                    "server_ids": {
+                        "type": "array",
+                        "description": "Ses serveurs.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": [
+                            1,
+                            2
+                        ]
+                    }
+                }
+            },
+            "GroupReference": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du groupe.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom du groupe.",
+                        "example": "Production"
+                    }
+                }
+            },
+            "Agent": {
+                "type": "object",
+                "description": "L'agent du serveur. Null pour un serveur relié en SSH.",
+                "required": [
+                    "mode",
+                    "version",
+                    "last_seen_at"
+                ],
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "metrics"
+                        ],
+                        "description": "Accès complet, ou métriques seulement.",
+                        "example": "full"
+                    },
+                    "version": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Version de l'agent installé.",
+                        "example": "1"
+                    },
+                    "last_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier contact de l'agent.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "ServerInfo": {
+                "type": "object",
+                "description": "Ce que le serveur dit de lui-même.",
+                "required": [
+                    "hostname",
+                    "os",
+                    "kernel",
+                    "arch",
+                    "cores",
+                    "ip",
+                    "has_docker",
+                    "has_systemd",
+                    "failed_units"
+                ],
+                "properties": {
+                    "hostname": {
+                        "type": "string",
+                        "description": "Nom d'hôte.",
+                        "example": "web-1"
+                    },
+                    "os": {
+                        "type": "string",
+                        "description": "Système.",
+                        "example": "Debian GNU/Linux 13 (trixie)"
+                    },
+                    "kernel": {
+                        "type": "string",
+                        "description": "Noyau.",
+                        "example": "6.12.41-amd64"
+                    },
+                    "arch": {
+                        "type": "string",
+                        "description": "Architecture.",
+                        "example": "x86_64"
+                    },
+                    "cores": {
+                        "type": "integer",
+                        "description": "Nombre de cœurs.",
+                        "example": 4
+                    },
+                    "ip": {
+                        "type": "string",
+                        "description": "Adresse IP principale.",
+                        "example": "203.0.113.10"
+                    },
+                    "has_docker": {
+                        "type": "boolean",
+                        "description": "Docker est utilisable.",
+                        "example": true
+                    },
+                    "has_systemd": {
+                        "type": "boolean",
+                        "description": "Le serveur utilise systemd.",
+                        "example": true
+                    },
+                    "failed_units": {
+                        "type": "array",
+                        "description": "Services en échec.",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": []
+                    }
+                }
+            },
+            "Server": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "group",
+                    "host",
+                    "port",
+                    "username",
+                    "connection",
+                    "agent",
+                    "info",
+                    "metrics",
+                    "last_error",
+                    "last_seen_at",
+                    "last_checked_at",
+                    "maintenance_until",
+                    "created_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du serveur.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom donné dans le panel.",
+                        "example": "web-1"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/Status"
+                    },
+                    "group": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/GroupReference"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "host": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Adresse IP ou nom de domaine. Null pour un serveur relié par un agent sans adresse.",
+                        "example": "203.0.113.10"
+                    },
+                    "port": {
+                        "type": "integer",
+                        "description": "Port SSH.",
+                        "example": 22
+                    },
+                    "username": {
+                        "type": "string",
+                        "description": "Compte SSH.",
+                        "example": "root"
+                    },
+                    "connection": {
+                        "type": "string",
+                        "enum": [
+                            "ssh",
+                            "agent"
+                        ],
+                        "description": "Comment le panel joint le serveur.",
+                        "example": "ssh"
+                    },
+                    "agent": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Agent"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "info": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ServerInfo"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "metrics": {
+                        "$ref": "#/components/schemas/Metrics"
+                    },
+                    "last_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pourquoi le dernier contrôle a échoué."
+                    },
+                    "last_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernière réponse du serveur.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "last_checked_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier contrôle, réussi ou non.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "maintenance_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Fin de la maintenance en cours. Null en dehors.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Ajout dans le panel.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "ServerDetails": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "group",
+                    "host",
+                    "port",
+                    "username",
+                    "connection",
+                    "agent",
+                    "info",
+                    "metrics",
+                    "last_error",
+                    "last_seen_at",
+                    "last_checked_at",
+                    "maintenance_until",
+                    "created_at",
+                    "filesystems",
+                    "inventory",
+                    "inventoried_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du serveur.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom donné dans le panel.",
+                        "example": "web-1"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/Status"
+                    },
+                    "group": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/GroupReference"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "host": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Adresse IP ou nom de domaine. Null pour un serveur relié par un agent sans adresse.",
+                        "example": "203.0.113.10"
+                    },
+                    "port": {
+                        "type": "integer",
+                        "description": "Port SSH.",
+                        "example": 22
+                    },
+                    "username": {
+                        "type": "string",
+                        "description": "Compte SSH.",
+                        "example": "root"
+                    },
+                    "connection": {
+                        "type": "string",
+                        "enum": [
+                            "ssh",
+                            "agent"
+                        ],
+                        "description": "Comment le panel joint le serveur.",
+                        "example": "ssh"
+                    },
+                    "agent": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Agent"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "info": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ServerInfo"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "metrics": {
+                        "$ref": "#/components/schemas/Metrics"
+                    },
+                    "last_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pourquoi le dernier contrôle a échoué."
+                    },
+                    "last_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernière réponse du serveur.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "last_checked_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier contrôle, réussi ou non.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "maintenance_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Fin de la maintenance en cours. Null en dehors.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Ajout dans le panel.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "filesystems": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Filesystem"
+                        }
+                    },
+                    "inventory": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Inventory"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "inventoried_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Date de l'inventaire.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "Filesystem": {
+                "type": "object",
+                "required": [
+                    "mount",
+                    "total",
+                    "used",
+                    "percent"
+                ],
+                "properties": {
+                    "mount": {
+                        "type": "string",
+                        "description": "Point de montage.",
+                        "example": "/"
+                    },
+                    "total": {
+                        "type": "number",
+                        "description": "Taille, en octets.",
+                        "example": 171000000000
+                    },
+                    "used": {
+                        "type": "number",
+                        "description": "Espace utilisé, en octets.",
+                        "example": 70200000000
+                    },
+                    "percent": {
+                        "type": "number",
+                        "description": "Espace utilisé, en %.",
+                        "example": 41
+                    }
+                }
+            },
+            "Inventory": {
+                "type": "object",
+                "description": "Relevé toutes les heures environ.",
+                "required": [
+                    "hardware",
+                    "disks",
+                    "addresses",
+                    "ports",
+                    "accounts",
+                    "updates",
+                    "updates_read_at"
+                ],
+                "properties": {
+                    "hardware": {
+                        "type": "object",
+                        "description": "processor, vendor, product, virtualization, timezone, docker, packages. Une clé inconnue est absente.",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "example": {
+                            "processor": "AMD EPYC 7543",
+                            "virtualization": "kvm",
+                            "timezone": "Europe/Paris"
+                        }
+                    },
+                    "disks": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "size",
+                                "model"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "Disque.",
+                                    "example": "sda"
+                                },
+                                "size": {
+                                    "type": "integer",
+                                    "description": "Taille, en octets.",
+                                    "example": 171798691840
+                                },
+                                "model": {
+                                    "type": "string",
+                                    "description": "Modèle.",
+                                    "example": "QEMU HARDDISK"
+                                }
+                            }
+                        }
+                    },
+                    "addresses": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "interface",
+                                "address"
+                            ],
+                            "properties": {
+                                "interface": {
+                                    "type": "string",
+                                    "description": "Interface réseau.",
+                                    "example": "eth0"
+                                },
+                                "address": {
+                                    "type": "string",
+                                    "description": "Adresse, avec son masque.",
+                                    "example": "203.0.113.10/24"
+                                }
+                            }
+                        }
+                    },
+                    "ports": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "protocol",
+                                "address",
+                                "port",
+                                "process"
+                            ],
+                            "properties": {
+                                "protocol": {
+                                    "type": "string",
+                                    "description": "tcp ou udp.",
+                                    "example": "tcp"
+                                },
+                                "address": {
+                                    "type": "string",
+                                    "description": "Adresse d'écoute.",
+                                    "example": "0.0.0.0"
+                                },
+                                "port": {
+                                    "type": "integer",
+                                    "description": "Port ouvert.",
+                                    "example": 443
+                                },
+                                "process": {
+                                    "type": "string",
+                                    "description": "Programme qui écoute. Vide quand il est inconnu.",
+                                    "example": "nginx"
+                                }
+                            }
+                        }
+                    },
+                    "accounts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "uid",
+                                "shell"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "Compte qui peut ouvrir une session.",
+                                    "example": "deploy"
+                                },
+                                "uid": {
+                                    "type": "integer",
+                                    "description": "Identifiant système.",
+                                    "example": 1000
+                                },
+                                "shell": {
+                                    "type": "string",
+                                    "description": "Shell.",
+                                    "example": "/bin/bash"
+                                }
+                            }
+                        }
+                    },
+                    "updates_read_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernière recherche de mises à jour par le serveur, avec apt. Si elle est ancienne, il en manque dans `updates`. 1970 s'il n'a jamais cherché, null s'il ne le dit pas."
+                    },
+                    "updates": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "Mises à jour en attente. Null sans gestionnaire de paquets connu.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "current",
+                                "available",
+                                "security"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "Paquet.",
+                                    "example": "openssl"
+                                },
+                                "current": {
+                                    "type": "string",
+                                    "description": "Version installée.",
+                                    "example": "3.5.1-1"
+                                },
+                                "available": {
+                                    "type": "string",
+                                    "description": "Version disponible.",
+                                    "example": "3.5.4-1"
+                                },
+                                "security": {
+                                    "type": "boolean",
+                                    "description": "Correctif de sécurité.",
+                                    "example": true
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "Point": {
+                "type": "object",
+                "required": [
+                    "time",
+                    "average",
+                    "lowest",
+                    "highest"
+                ],
+                "properties": {
+                    "time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Date du point.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "average": {
+                        "type": "number",
+                        "description": "Moyenne.",
+                        "example": 12.4
+                    },
+                    "lowest": {
+                        "type": "number",
+                        "description": "Minimum.",
+                        "example": 8.1
+                    },
+                    "highest": {
+                        "type": "number",
+                        "description": "Maximum.",
+                        "example": 21.7
+                    }
+                }
+            },
+            "Series": {
+                "type": "object",
+                "required": [
+                    "key",
+                    "name",
+                    "instance",
+                    "label",
+                    "unit",
+                    "group",
+                    "points"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Clé complète, avec son instance.",
+                        "example": "cpu.usage"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Clé sans l'instance.",
+                        "example": "cpu.usage"
+                    },
+                    "instance": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Ce qui est mesuré quand il y en a plusieurs."
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Nom lisible.",
+                        "example": "Processeur utilisé"
+                    },
+                    "unit": {
+                        "$ref": "#/components/schemas/Unit"
+                    },
+                    "group": {
+                        "type": "string",
+                        "description": "Famille de la métrique.",
+                        "example": "Processeur"
+                    },
+                    "points": {
+                        "type": "array",
+                        "description": "240 points au plus.",
+                        "items": {
+                            "$ref": "#/components/schemas/Point"
+                        }
+                    }
+                }
+            },
+            "History": {
+                "type": "object",
+                "description": "Les courbes d'une source. La période est donnée soit par « range », soit par « from », « to », « step » et « gap_seconds ».",
+                "required": [
+                    "series"
+                ],
+                "properties": {
+                    "range": {
+                        "$ref": "#/components/schemas/Range"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Début demandé. Présent quand l'appel donne « from ».",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Fin de la période. Présente quand l'appel donne « from ».",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "step": {
+                        "type": "integer",
+                        "description": "Secondes que représente chaque point. Présent quand l'appel donne « from ».",
+                        "example": 60
+                    },
+                    "gap_seconds": {
+                        "type": "integer",
+                        "description": "Sans point pendant ce nombre de secondes, la courbe doit s'interrompre. Présent quand l'appel donne « from ».",
+                        "example": 300
+                    },
+                    "series": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Series"
+                        }
+                    }
+                }
+            },
+            "Histories": {
+                "type": "object",
+                "description": "Les courbes de plusieurs serveurs et sondes.",
+                "required": [
+                    "servers",
+                    "monitors"
+                ],
+                "properties": {
+                    "range": {
+                        "$ref": "#/components/schemas/Range"
+                    },
+                    "from": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Début demandé. Présent quand l'appel donne « from ».",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Fin de la période. Présente quand l'appel donne « from ».",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "step": {
+                        "type": "integer",
+                        "description": "Secondes que représente chaque point. Présent quand l'appel donne « from ».",
+                        "example": 60
+                    },
+                    "gap_seconds": {
+                        "type": "integer",
+                        "description": "Sans point pendant ce nombre de secondes, la courbe doit s'interrompre. Présent quand l'appel donne « from ».",
+                        "example": 300
+                    },
+                    "servers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SourceHistory"
+                        }
+                    },
+                    "monitors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SourceHistory"
+                        }
+                    }
+                }
+            },
+            "SourceHistory": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "series"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du serveur ou de la sonde.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Son nom.",
+                        "example": "web-1"
+                    },
+                    "series": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Series"
+                        }
+                    }
+                }
+            },
+            "Sample": {
+                "type": "object",
+                "required": [
+                    "recorded_at",
+                    "readings"
+                ],
+                "properties": {
+                    "recorded_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Date du relevé.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "readings": {
+                        "type": "object",
+                        "description": "Une valeur par métrique avec « minute », un résumé avec les autres précisions.",
+                        "additionalProperties": {
+                            "anyOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "lowest",
+                                        "average",
+                                        "highest",
+                                        "count"
+                                    ],
+                                    "properties": {
+                                        "lowest": {
+                                            "type": "number",
+                                            "description": "Minimum.",
+                                            "example": 8.1
+                                        },
+                                        "average": {
+                                            "type": "number",
+                                            "description": "Moyenne.",
+                                            "example": 12.4
+                                        },
+                                        "highest": {
+                                            "type": "number",
+                                            "description": "Maximum.",
+                                            "example": 21.7
+                                        },
+                                        "count": {
+                                            "type": "integer",
+                                            "description": "Nombre de relevés résumés.",
+                                            "example": 60
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        "example": {
+                            "up": 1,
+                            "cpu.usage": 12.4
+                        }
+                    }
+                }
+            },
+            "Service": {
+                "type": "object",
+                "required": [
+                    "unit",
+                    "load",
+                    "active",
+                    "sub",
+                    "description"
+                ],
+                "properties": {
+                    "unit": {
+                        "type": "string",
+                        "description": "Nom du service.",
+                        "example": "nginx.service"
+                    },
+                    "load": {
+                        "type": "string",
+                        "description": "État du chargement.",
+                        "example": "loaded"
+                    },
+                    "active": {
+                        "type": "string",
+                        "description": "État général.",
+                        "example": "active"
+                    },
+                    "sub": {
+                        "type": "string",
+                        "description": "État détaillé.",
+                        "example": "running"
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "Description.",
+                        "example": "A high performance web server"
+                    }
+                }
+            },
+            "Container": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "image",
+                    "state",
+                    "status",
+                    "ports"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Identifiant court.",
+                        "example": "3f4e5d6c7b8a"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "web"
+                    },
+                    "image": {
+                        "type": "string",
+                        "description": "Image.",
+                        "example": "nginx:latest"
+                    },
+                    "state": {
+                        "type": "string",
+                        "description": "État.",
+                        "example": "running"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "État en clair, tel que le donne Docker.",
+                        "example": "Up 3 days (healthy)"
+                    },
+                    "ports": {
+                        "type": "string",
+                        "description": "Ports publiés.",
+                        "example": "0.0.0.0:80->80/tcp"
+                    }
+                }
+            },
+            "Process": {
+                "type": "object",
+                "required": [
+                    "pid",
+                    "user",
+                    "cpu",
+                    "memory",
+                    "command"
+                ],
+                "properties": {
+                    "pid": {
+                        "type": "string",
+                        "description": "Numéro du processus.",
+                        "example": "812"
+                    },
+                    "user": {
+                        "type": "string",
+                        "description": "Compte.",
+                        "example": "www-data"
+                    },
+                    "cpu": {
+                        "type": "string",
+                        "description": "Processeur, en %.",
+                        "example": "4.2"
+                    },
+                    "memory": {
+                        "type": "string",
+                        "description": "Mémoire, en %.",
+                        "example": "1.3"
+                    },
+                    "command": {
+                        "type": "string",
+                        "description": "Commande.",
+                        "example": "nginx: worker process"
+                    }
+                }
+            },
+            "Monitor": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "target",
+                    "expected_status",
+                    "expected_text",
+                    "status",
+                    "is_enabled",
+                    "server_id",
+                    "metrics",
+                    "last_error",
+                    "last_checked_at",
+                    "created_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant de la sonde.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "Site"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "http",
+                            "tcp"
+                        ],
+                        "description": "Appel d'un site, ou ouverture d'un port.",
+                        "example": "http"
+                    },
+                    "target": {
+                        "type": "string",
+                        "description": "Ce qui est appelé.",
+                        "example": "https://example.com"
+                    },
+                    "expected_status": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Code HTTP attendu.",
+                        "example": 200
+                    },
+                    "expected_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Texte que la page doit contenir."
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/Status"
+                    },
+                    "is_enabled": {
+                        "type": "boolean",
+                        "description": "La sonde est active.",
+                        "example": true
+                    },
+                    "server_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Serveur rattaché.",
+                        "example": 1
+                    },
+                    "metrics": {
+                        "$ref": "#/components/schemas/Metrics"
+                    },
+                    "last_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pourquoi le dernier appel a échoué."
+                    },
+                    "last_checked_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier appel.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Création.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "Problem": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "title",
+                    "detail",
+                    "severity",
+                    "state",
+                    "server_id",
+                    "monitor_id",
+                    "source",
+                    "metric",
+                    "operator",
+                    "threshold",
+                    "value",
+                    "started_at",
+                    "opened_at",
+                    "resolved_at",
+                    "duration_seconds",
+                    "acknowledged_at",
+                    "acknowledged_by",
+                    "note"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du problème.",
+                        "example": 12
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Titre.",
+                        "example": "Disque presque plein (/)"
+                    },
+                    "detail": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Précisions.",
+                        "example": "Rempli à 89 %, il reste 34,0 Go."
+                    },
+                    "severity": {
+                        "$ref": "#/components/schemas/Severity"
+                    },
+                    "state": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "open",
+                            "resolved"
+                        ],
+                        "description": "« pending » : seuil dépassé depuis trop peu de temps pour alerter.",
+                        "example": "open"
+                    },
+                    "server_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Serveur concerné.",
+                        "example": 1
+                    },
+                    "monitor_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Sonde concernée."
+                    },
+                    "source": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Nom du serveur ou de la sonde.",
+                        "example": "web-1"
+                    },
+                    "metric": {
+                        "type": "string",
+                        "description": "Métrique surveillée.",
+                        "example": "disk.used_percent[/]"
+                    },
+                    "operator": {
+                        "$ref": "#/components/schemas/Operator"
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "description": "Seuil.",
+                        "example": 85
+                    },
+                    "value": {
+                        "type": "number",
+                        "description": "Dernière valeur.",
+                        "example": 89
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Premier dépassement du seuil.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "opened_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Début de l'alerte.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "resolved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Retour à la normale.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "duration_seconds": {
+                        "type": "integer",
+                        "description": "Durée, en secondes.",
+                        "example": 4200
+                    },
+                    "acknowledged_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Prise en charge.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "acknowledged_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Qui l'a pris en charge.",
+                        "example": "Camille"
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Note laissée."
+                    }
+                }
+            },
+            "Command": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "server_id",
+                    "user",
+                    "scheduled_command_id",
+                    "command",
+                    "exit_code",
+                    "timed_out",
+                    "duration_ms",
+                    "output",
+                    "created_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant du passage.",
+                        "example": 42
+                    },
+                    "server_id": {
+                        "type": "integer",
+                        "description": "Serveur.",
+                        "example": 1
+                    },
+                    "user": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Qui l'a lancée. Null pour une commande programmée ou un compte supprimé.",
+                        "example": "Camille"
+                    },
+                    "scheduled_command_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Commande programmée d'origine."
+                    },
+                    "command": {
+                        "type": "string",
+                        "description": "La commande.",
+                        "example": "uptime"
+                    },
+                    "exit_code": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Code de sortie.",
+                        "example": 0
+                    },
+                    "timed_out": {
+                        "type": "boolean",
+                        "description": "Arrêtée car trop longue.",
+                        "example": false
+                    },
+                    "duration_ms": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Durée, en millisecondes.",
+                        "example": 340
+                    },
+                    "output": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Sortie de la commande. Peut contenir des secrets."
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Lancement.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "ScheduledCommand": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "command",
+                    "server_id",
+                    "server_group_id",
+                    "frequency",
+                    "time",
+                    "weekday",
+                    "month_day",
+                    "is_enabled",
+                    "next_run_at",
+                    "last_run_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "Nettoyage"
+                    },
+                    "command": {
+                        "type": "string",
+                        "description": "La commande.",
+                        "example": "apt-get clean"
+                    },
+                    "server_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Serveur visé. Null, avec un groupe null aussi, pour tous les serveurs."
+                    },
+                    "server_group_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Groupe visé.",
+                        "example": 1
+                    },
+                    "frequency": {
+                        "type": "string",
+                        "enum": [
+                            "hourly",
+                            "daily",
+                            "weekly",
+                            "monthly"
+                        ],
+                        "description": "Fréquence.",
+                        "example": "daily"
+                    },
+                    "time": {
+                        "type": "string",
+                        "description": "Heure, dans le fuseau du panel.",
+                        "example": "03:00"
+                    },
+                    "weekday": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "De 1, lundi, à 7. Seulement avec « weekly »."
+                    },
+                    "month_day": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Jour du mois. Seulement avec « monthly »."
+                    },
+                    "is_enabled": {
+                        "type": "boolean",
+                        "description": "Active.",
+                        "example": true
+                    },
+                    "next_run_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Prochain passage.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "last_run_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier passage.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "AlertRule": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "metric",
+                    "operator",
+                    "threshold",
+                    "for_minutes",
+                    "severity",
+                    "server_id",
+                    "server_group_id",
+                    "is_enabled"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "Disque presque plein"
+                    },
+                    "metric": {
+                        "type": "string",
+                        "description": "Métrique surveillée.",
+                        "example": "disk.used_percent"
+                    },
+                    "operator": {
+                        "$ref": "#/components/schemas/Operator"
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "description": "Seuil.",
+                        "example": 85
+                    },
+                    "for_minutes": {
+                        "type": "integer",
+                        "description": "Durée du dépassement avant l'alerte, en minutes.",
+                        "example": 5
+                    },
+                    "severity": {
+                        "$ref": "#/components/schemas/Severity"
+                    },
+                    "server_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Serveur visé. Null, avec un groupe null aussi, pour tous les serveurs."
+                    },
+                    "server_group_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Groupe visé."
+                    },
+                    "is_enabled": {
+                        "type": "boolean",
+                        "description": "Active.",
+                        "example": true
+                    }
+                }
+            },
+            "CustomMetric": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "key",
+                    "name",
+                    "command",
+                    "unit",
+                    "server_id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant.",
+                        "example": 1
+                    },
+                    "key": {
+                        "type": "string",
+                        "description": "Clé de ses valeurs parmi les métriques.",
+                        "example": "custom.value[1]"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "File de tâches"
+                    },
+                    "command": {
+                        "type": "string",
+                        "description": "Commande qui affiche la valeur.",
+                        "example": "redis-cli llen queue"
+                    },
+                    "unit": {
+                        "$ref": "#/components/schemas/Unit"
+                    },
+                    "server_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Serveur visé. Null pour tous."
+                    }
+                }
+            },
+            "Channel": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "target",
+                    "minimum_severity",
+                    "is_enabled",
+                    "last_sent_at",
+                    "last_error"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "Équipe"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "email",
+                            "discord",
+                            "slack",
+                            "telegram",
+                            "ntfy",
+                            "webhook"
+                        ],
+                        "description": "Service utilisé.",
+                        "example": "discord"
+                    },
+                    "target": {
+                        "type": "string",
+                        "description": "Destination, sans ses secrets.",
+                        "example": "discord.com/…"
+                    },
+                    "minimum_severity": {
+                        "$ref": "#/components/schemas/Severity"
+                    },
+                    "is_enabled": {
+                        "type": "boolean",
+                        "description": "Actif.",
+                        "example": true
+                    },
+                    "last_sent_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernier envoi réussi.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "last_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pourquoi le dernier envoi a échoué."
+                    }
+                }
+            },
+            "User": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role",
+                    "role_name",
+                    "has_two_factor",
+                    "last_login_at",
+                    "created_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Identifiant.",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nom.",
+                        "example": "Camille"
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "Adresse e-mail.",
+                        "example": "camille@example.com"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "admin",
+                            "viewer",
+                            "custom"
+                        ],
+                        "description": "« custom » pour un rôle créé dans le panel.",
+                        "example": "admin"
+                    },
+                    "role_name": {
+                        "type": "string",
+                        "description": "Nom du rôle.",
+                        "example": "Administrateur"
+                    },
+                    "has_two_factor": {
+                        "type": "boolean",
+                        "description": "Double authentification active.",
+                        "example": true
+                    },
+                    "last_login_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Dernière connexion.",
+                        "example": "2026-12-27T11:13:01Z"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Création du compte.",
+                        "example": "2026-12-27T11:13:01Z"
+                    }
+                }
+            },
+            "ServiceLogs": {
+                "type": "object",
+                "required": [
+                    "unit",
+                    "logs"
+                ],
+                "properties": {
+                    "unit": {
+                        "type": "string",
+                        "description": "Service.",
+                        "example": "nginx.service"
+                    },
+                    "logs": {
+                        "type": "string",
+                        "description": "Les 200 dernières lignes.",
+                        "example": "déc. 27 11:12:03 web-1 nginx[812]: started"
+                    }
+                }
+            },
+            "ContainerLogs": {
+                "type": "object",
+                "required": [
+                    "container",
+                    "logs"
+                ],
+                "properties": {
+                    "container": {
+                        "type": "string",
+                        "description": "Conteneur.",
+                        "example": "web"
+                    },
+                    "logs": {
+                        "type": "string",
+                        "description": "Les 200 dernières lignes.",
+                        "example": "GET / 200"
+                    }
+                }
+            }
+        }
+    }
+}

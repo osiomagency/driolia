@@ -1,0 +1,51 @@
+<div class="flex flex-wrap items-center justify-between gap-3">
+    {{ ui.range_switch(range, route("servers::show", server.id, tab="metrics")) }}
+    <a href="{{ route("server_metric_exports::show", server.id, range=range) }}" class="btn">{{ ui.icon("download") }} Exporter en CSV</a>
+</div>
+
+<div id="metric-charts" class="flex flex-col gap-10" data-chart-group
+     {% if range in ["1h", "6h"] %}hx-get="{{ route("servers::show", server.id, tab="metrics", range=range) }}" hx-select="#metric-charts" hx-swap="outerHTML" hx-trigger="every 60s"{% endif %}>
+    {% for group in chart_groups %}
+    <section class="flex flex-col gap-4">
+        <h2 class="section-title">{{ group.label }}</h2>
+        <div class="grid gap-6 md:grid-cols-2">
+            {% for panel in group.charts %}
+            {{ ui.chart(panel.title, panel.chart, range, attrs={"class": "md:last:odd:col-span-2"}) }}
+            {% endfor %}
+        </div>
+    </section>
+    {% else %}
+    {{ ui.empty_state("chart", "Rien n'a encore été enregistré sur cette période.") }}
+    {% endfor %}
+</div>
+
+{% if latest_metrics %}
+<section class="flex flex-col gap-4" data-filter-list>
+    {% call ui.section_header("Dernières valeurs") %}
+    <label class="w-full sm:w-64">
+        <span class="sr-only">Filtrer les métriques</span>
+        <input type="search" class="input" placeholder="Filtrer, par exemple disk" data-filter-input>
+    </label>
+    {% endcall %}
+    <div class="panel max-h-[32rem] overflow-auto">
+        <table class="data-table">
+            <thead class="sticky top-0 bg-surface shadow-[0_1px_0_var(--color-line)] [&_th]:border-b-0">
+                <tr>
+                    <th scope="col" class="pl-5!">Métrique</th>
+                    <th scope="col" class="max-sm:hidden">Clé</th>
+                    <th scope="col" class="pr-5! text-right">Valeur</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for metric in latest_metrics %}
+                <tr data-filter-item>
+                    <td class="pl-5!">{{ metric.label }}</td>
+                    <td class="font-mono text-xs text-ink-3 max-sm:hidden">{{ metric.key }}</td>
+                    <td class="pr-5! text-right font-medium whitespace-nowrap tabular-nums">{{ metric.value }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}

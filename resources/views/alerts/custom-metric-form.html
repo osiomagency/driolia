@@ -1,0 +1,40 @@
+{% extends "layouts.app" %}
+{% set title = metric.name if metric.id else "Ajouter une métrique" %}
+
+{% block content %}
+{% include "alerts.tabs" %}
+
+<div class="grid items-start gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <div>
+        <h2 class="section-title">{{ "Modifier la métrique" if metric.id else "Ajouter une métrique" }}</h2>
+        <p class="mt-1 max-w-prose text-pretty text-ink-2">Une commande qui affiche un nombre devient une métrique : elle est lue chaque minute, dessinée, et peut avoir ses propres alertes.</p>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+        <form method="POST" action="{{ route("custom_metrics::update", metric.id) if metric.id else route("custom_metrics::store") }}" class="panel overflow-hidden">
+            {{ ui.form_fields("PUT" if metric.id else "POST") }}
+
+            <div class="flex flex-col gap-5 p-5 sm:p-6">
+                {{ ui.field("name", "Nom", value=metric.name, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Tâches en attente", "required": true}) }}
+                {{ ui.field("command", "Commande", value=metric.command, mono=true, hint="Le premier nombre affiché est retenu. Elle a 10 secondes pour répondre, avec le compte SSH ou l'agent du serveur. Un agent en métriques seulement ne la lance pas.", attrs={"maxlength": 4000, "autocomplete": "off", "spellcheck": "false", "placeholder": "redis-cli llen queues:default", "required": true}) }}
+                <div class="grid gap-5 sm:grid-cols-2">
+                    {{ ui.select("unit", "Unité", options=units, value=metric.unit) }}
+                    {{ ui.select("server_id", "Serveur", options=servers, value=metric.server_id, empty="Tous les serveurs" if sees_every_server else "Choisis un serveur", attrs={"required": not sees_every_server}) }}
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <a href="{{ route("custom_metrics::index") }}" class="btn btn-ghost">Annuler</a>
+                <button type="submit" class="btn btn-primary">{{ "Enregistrer" if metric.id else "Ajouter" }}</button>
+            </div>
+        </form>
+
+        {% if metric.id %}
+        <form method="POST" action="{{ route("custom_metrics::destroy", metric.id) }}" data-confirm="Supprimer « {{ metric.name }} » et ses règles d'alerte ?">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn btn-danger">Supprimer la métrique</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

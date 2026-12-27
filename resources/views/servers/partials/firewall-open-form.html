@@ -1,0 +1,37 @@
+{# Opens a port. Alone again in its dialog when the panel refuses it. #}
+{% import "components" as ui %}
+<form id="open-port-form" class="group flex flex-col gap-4 p-5" hx-post="{{ route("server_firewall_rules::store", server_id) }}" hx-target="#firewall-panel" hx-indicator="find button[type=submit]" hx-disabled-elt="find button[type=submit]">
+    <input type="hidden" name="kind" value="open">
+    <h2 class="section-title">Ouvrir un port</h2>
+
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Choix courants">
+        {% for label, port, protocol in [["HTTP", "80", "tcp"], ["HTTPS", "443", "tcp"], ["HTTP/3", "443", "udp"], ["WireGuard", "51820", "udp"]] %}
+        <button type="button" class="btn btn-small" data-fill='{{ {"port": port, "protocol": protocol}|tojson }}'>{{ label }}</button>
+        {% endfor %}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        {{ ui.field("port", "Port", id="open-port", mono=true, hint="Ou une plage, 60000-61000", attrs={"required": true, "autofocus": true, "autocomplete": "off", "maxlength": 11}) }}
+        {{ ui.select("protocol", "Protocole", options=[["tcp", "TCP"], ["udp", "UDP"], ["both", "TCP et UDP"]], value="tcp") }}
+    </div>
+
+    <fieldset class="flex flex-col gap-2">
+        <legend class="mb-1.5 text-sm font-medium">Pour qui</legend>
+        {% for value, label in [["everyone", "Tout le monde"], ["address", "Une adresse ou une plage"]] %}
+        <label class="flex items-center gap-2.5">
+            <input type="radio" name="audience" value="{{ value }}" class="checkbox"{{ " checked" if old("audience", "everyone") == value }}>
+            {{ label }}
+        </label>
+        {% endfor %}
+        <div class="mt-1 hidden group-has-[[value=address]:checked]:block">
+            {{ ui.field("source", "Adresse autorisée", id="open-source", mono=true, hint="203.0.113.4 ou 203.0.113.0/24, en IPv4 ou en IPv6", attrs={"autocomplete": "off", "maxlength": 60}) }}
+        </div>
+    </fieldset>
+
+    {{ ui.field("comment", "Commentaire (facultatif)", id="open-comment", hint="Pour te souvenir de la raison", attrs={"autocomplete": "off", "maxlength": 100}) }}
+
+    <div class="-mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-rail px-5 py-3">
+        <button type="button" class="btn" data-close-dialog>Annuler</button>
+        <button type="submit" class="btn btn-primary">Ouvrir</button>
+    </div>
+</form>

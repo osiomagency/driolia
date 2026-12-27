@@ -1,0 +1,7 @@
+{# What an account that can only look sees of a server that is not connected yet. #}
+{% extends "layouts.app" %}
+
+{% block content %}
+{{ ui.page_header(title) }}
+{{ ui.empty_state("clock", "Ce serveur n'est pas encore connecté", "Un administrateur doit terminer la connexion.") }}
+{% endblock %}

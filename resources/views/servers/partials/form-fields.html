@@ -1,0 +1,29 @@
+{# The fields that describe a server, those of the SSH connection left out for an agent. Variables: server (Server, or none for a new one), host_is_optional (bool). #}
+{% import "components" as ui %}
+{{ ui.field("name", "Nom", value=server.name if server else none, attrs={"placeholder": "web-prod-1", "maxlength": 80, "autocomplete": "off", "required": true}) }}
+
+{% if not server %}
+{% with choices = ["ssh", "agent", "metrics_agent"], chosen = "ssh" %}
+{% include "servers.partials.connection-choice" %}
+{% endwith %}
+{% endif %}
+
+{% if not server or server.connection == "ssh" %}
+<fieldset class="flex min-w-0 flex-col gap-5" data-ssh-only aria-label="Connexion SSH">
+<div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_7rem]">
+    {{ ui.field("host", "Adresse IP ou nom de domaine", value=server.host if server else none, mono=true,
+        hint="Laisse vide pour retenir l'adresse depuis laquelle le serveur appelle le panel." if host_is_optional else none,
+        attrs={"placeholder": "203.0.113.10", "maxlength": 253, "autocomplete": "off", "spellcheck": "false", "required": not host_is_optional}) }}
+    {{ ui.field("port", "Port SSH", type="number", value=server.port if server else 22, mono=true, attrs={"min": 1, "max": 65535, "required": true}) }}
+</div>
+
+{{ ui.field("username", "Utilisateur SSH", value=server.username if server else "root", mono=true,
+    hint="Avec un autre compte que root, les services, Docker et le redémarrage passent par sudo sans mot de passe.",
+    attrs={"maxlength": 32, "autocomplete": "off", "spellcheck": "false", "required": true}) }}
+</fieldset>
+{% endif %}
+
+{# The last of `server_groups` stands for the servers without a group. #}
+{% if server_groups|length > 1 %}
+{{ ui.select("server_group_id", "Groupe", options=server_groups[:-1], value=server.server_group_id if server else none, empty="Aucun groupe" if sees_every_server else none) }}
+{% endif %}

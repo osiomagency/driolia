@@ -1,0 +1,12 @@
+<div class="flex flex-col gap-4">
+    <h1 class="page-title">Commandes</h1>
+
+    <nav class="flex gap-6 overflow-x-auto border-b border-line" aria-label="Commandes">
+        {% for url, path, label, is_open in [
+            [route("fleet::show"), "/fleet", "Commande groupée", can.run_commands],
+            [route("scheduled_commands::index"), "/scheduled-commands", "Commandes programmées", can.schedule_commands],
+        ] if is_open %}
+        <a href="{{ url }}" class="tab"{% if current_path is startingwith(path) %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+</div>

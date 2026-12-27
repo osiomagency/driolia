@@ -1,0 +1,103 @@
+{# The page of a server that is still pending. Variables: server (Server), steps (ConnectionSteps, see services/connect_script.rs). #}
+{% extends "layouts.app" %}
+{% set title = server.name %}
+
+{% block content %}
+{% set has_errors = error("name") or error("host") or error("port") or error("username") %}
+{# The server gives its address by calling the panel, which it cannot do on a local panel. #}
+{% set needs_host = not server.host and not steps.panel_is_reachable %}
+<div class="flex w-full max-w-3xl flex-col gap-8">
+    <header>
+        <div class="flex flex-wrap items-center gap-3">
+            <h1 class="page-title min-w-0 break-words">Connecter {{ server.name }}</h1>
+            {{ ui.status_badge(server.status) }}
+        </div>
+        <p class="mt-1 text-ink-2">{% if needs_host %}Renseigne l'adresse du serveur, lance la commande dessus, puis teste la connexion.{% else %}Encore deux étapes : lancer la commande sur le serveur, puis tester la connexion.{% endif %}</p>
+    </header>
+
+    <ol class="flex flex-col">
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 pb-8"{% if needs_host %} aria-current="step"{% endif %}>
+            <span class="absolute top-9 bottom-2 left-3.5 hidden w-px bg-line-strong sm:block" aria-hidden="true"></span>
+            {% if needs_host %}
+            <span class="flex size-7 items-center justify-center rounded-full bg-accent-fill text-sm font-semibold text-white tabular-nums">1</span>
+            {% else %}
+            <span class="flex size-7 items-center justify-center rounded-full bg-accent-soft text-accent">
+                {{ ui.icon("check") }}<span class="sr-only">Étape faite</span>
+            </span>
+            {% endif %}
+            <details class="group min-w-0"{{ " open" if has_errors or needs_host }}>
+                <summary class="flex min-h-7 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-control [&::-webkit-details-marker]:hidden">
+                    <h2 class="font-medium">Adresse et compte</h2>
+                    <code class="min-w-0 font-mono text-xs break-all text-ink-2">{{ server.username }}@{{ server.host or "(adresse à renseigner)" }}:{{ server.port }}</code>
+                    <span class="link ml-auto inline-flex items-center gap-1">Modifier {{ ui.icon("chevron-down", attrs={"class": "transition-transform group-open:rotate-180"}) }}</span>
+                </summary>
+
+                <form method="POST" action="{{ route("servers::update", server.id) }}" class="panel mt-4 -ml-11 flex flex-col gap-5 p-5 sm:ml-0 sm:p-6">
+                    {{ ui.form_fields("PUT") }}
+
+                    {% with host_is_optional = steps.panel_is_reachable %}
+                    {% include "servers.partials.form-fields" %}
+                    {% endwith %}
+
+                    <div>
+                        <button type="submit" class="btn">Enregistrer</button>
+                    </div>
+                </form>
+            </details>
+        </li>
+
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-3 pb-10"{% if not needs_host %} aria-current="step"{% endif %}>
+            <span class="absolute top-9 bottom-2 left-3.5 hidden w-px bg-line sm:block" aria-hidden="true"></span>
+            <span class="flex size-7 items-center justify-center rounded-full border border-accent text-sm font-semibold tabular-nums {{ "bg-surface text-accent" if needs_host else "bg-accent-fill text-white" }}">2</span>
+            <h2 class="section-title">Autoriser le panel</h2>
+            <div class="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
+                {% include "servers.partials.connect-steps" %}
+            </div>
+        </li>
+
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-3">
+            <span class="flex size-7 items-center justify-center rounded-full border border-accent bg-surface text-sm font-semibold text-accent tabular-nums">3</span>
+            <h2 class="section-title">Tester la connexion</h2>
+            <div class="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
+                <p class="max-w-prose text-pretty text-ink-2">
+                    Le panel se connecte en SSH à
+                    <code class="inline-code break-all">{{ server.username }}@{{ server.host or "(adresse à renseigner)" }}:{{ server.port }}</code>
+                    et relève les premières métriques.
+                </p>
+
+                {% if server.last_error %}
+                {% call ui.alert("bad") %}Dernier essai : {{ server.last_error }}{% endcall %}
+                {% endif %}
+
+                <form method="POST" action="{{ route("server_checks::store", server.id) }}">
+                    {{ ui.form_fields() }}
+                    <button type="submit" class="btn btn-primary">Tester la connexion</button>
+                </form>
+            </div>
+        </li>
+    </ol>
+
+    <details class="group border-t border-line pt-6">
+        <summary class="cursor-pointer text-ink-2 hover:text-ink">Le panel ne peut pas joindre ce serveur en SSH ? Installe un agent</summary>
+        <form method="POST" action="{{ route("server_agents::store", server.id) }}" class="panel mt-4 flex flex-col gap-5 p-5 sm:p-6">
+            {{ ui.form_fields() }}
+            {% with choices = ["agent", "metrics_agent"], chosen = "agent" %}
+            {% include "servers.partials.connection-choice" %}
+            {% endwith %}
+            <div>
+                <button type="submit" class="btn">Passer par un agent</button>
+            </div>
+        </form>
+    </details>
+
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-6">
+        <p class="text-ink-3">Tu ne veux plus connecter ce serveur ?</p>
+        {% if can.delete_servers %}
+        <form method="POST" action="{{ route("servers::destroy", server.id) }}" data-confirm="Retirer {{ server.name }} du panel ?">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn btn-danger">Retirer ce serveur</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

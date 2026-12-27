@@ -1,0 +1,13 @@
+<div class="flex flex-col gap-4">
+    <h1 class="page-title">Alertes</h1>
+
+    <nav class="flex gap-6 overflow-x-auto border-b border-line" aria-label="Réglages des alertes">
+        {% for tab in [
+            [route("alert_rules::index"), "/alert-rules", "Règles", can.manage_alert_rules],
+            [route("channels::index"), "/channels", "Canaux", can.manage_channels],
+            [route("custom_metrics::index"), "/custom-metrics", "Métriques personnalisées", can.manage_custom_metrics],
+        ] if tab[3] %}
+        <a href="{{ tab[0] }}" class="tab"{% if current_path is startingwith(tab[1]) %} aria-current="page"{% endif %}>{{ tab[2] }}</a>
+        {% endfor %}
+    </nav>
+</div>

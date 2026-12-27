@@ -1,0 +1,36 @@
+{# The command that installs the agent of a server. Variables: server (Server), agent (AgentState, see services/agent/install.rs). #}
+{% import "components" as ui %}
+<div class="flex min-w-0 flex-col gap-4">
+    {% if not agent.panel_is_acceptable %}
+    {% call ui.alert("bad") %}
+    Ce panel n'est pas en HTTPS : l'agent refuse de s'installer, car sa clé et les commandes passeraient en clair sur internet.
+    Mets le panel en HTTPS, puis règle <code class="inline-code">APP_URL</code> sur son adresse.
+    {% endcall %}
+    {% elif agent.install %}
+    {% if not agent.panel_is_reachable %}
+    {% call ui.alert("warn") %}
+    Ce panel tourne sur une adresse locale : seul un serveur du même réseau peut l'appeler. L'agent a besoin d'un panel joignable depuis le serveur.
+    {% endcall %}
+    {% endif %}
+
+    <p class="max-w-prose text-pretty text-ink-2">
+        Connecte-toi au serveur en root et colle cette ligne, ou remplace <code class="inline-code">sh</code> par <code class="inline-code">sudo sh</code>.
+        {% if agent.install.connection == "agent" %}
+        Elle installe un service systemd qui tourne en root.
+        {% else %}
+        Elle installe un service systemd limité, sous le compte sans privilège <code class="inline-code">driolia-agent</code>.
+        {% endif %}
+    </p>
+    {{ ui.command_block("agent-command", agent.install.command) }}
+    <p class="text-xs text-pretty text-ink-3">
+        {{ agent.install.connection_label }}. Elle ne marche qu'une fois et expire {{ agent.install.expires_at|ago }}. Garde-la pour toi : elle contient le jeton d'installation.
+        Le serveur doit être sous Linux, avec systemd et curl.
+    </p>
+    {% else %}
+    <p class="max-w-prose text-pretty text-ink-2">La commande d'installation a servi ou a expiré.</p>
+    <form method="POST" action="{{ route("server_agents::store", server.id) }}">
+        {{ ui.form_fields() }}
+        <button type="submit" name="connection" value="{{ server.connection }}" class="btn">Créer une nouvelle commande</button>
+    </form>
+    {% endif %}
+</div>

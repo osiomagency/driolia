@@ -1,0 +1,53 @@
+{% extends "layouts.app" %}
+{% set title = rule.name if rule.id else "Ajouter une règle" %}
+
+{% block content %}
+{# An unticked checkbox is not submitted: once the form came back, its absence means "no". #}
+{% set is_enabled = old("is_enabled") if old("metric") else rule.is_enabled %}
+{% include "alerts.tabs" %}
+
+<div class="grid items-start gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <div>
+        <h2 class="section-title">{{ "Modifier la règle" if rule.id else "Ajouter une règle" }}</h2>
+        <p class="mt-1 max-w-prose text-pretty text-ink-2">Une règle ouvre un problème quand sa métrique franchit le seuil assez longtemps, et le referme quand elle revient à la normale.</p>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+        <form method="POST" action="{{ route("alert_rules::update", rule.id) if rule.id else route("alert_rules::store") }}" class="panel overflow-hidden">
+            {{ ui.form_fields("PUT" if rule.id else "POST") }}
+
+            <div class="flex flex-col gap-5 p-5 sm:p-6">
+                {{ ui.field("name", "Nom", value=rule.name, attrs={"maxlength": 120, "autocomplete": "off", "placeholder": "Disque presque plein", "required": true}) }}
+                {{ ui.select("metric", "Métrique", groups=metrics, value=rule.metric) }}
+                <div class="grid gap-5 sm:grid-cols-3">
+                    {{ ui.select("operator", "Alerter si elle est", options=operators, value=rule.operator) }}
+                    {{ ui.field("threshold", "Seuil", type="number", value=rule.threshold, hint="Dans l'unité de la métrique.", attrs={"step": "any", "required": true}) }}
+                    {{ ui.field("for_minutes", "Pendant (minutes)", type="number", value=rule.for_minutes, hint="0 : dès la première mesure.", attrs={"min": 0, "max": 1440, "required": true}) }}
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-5 border-t border-line p-5 sm:p-6">
+                <div class="grid gap-5 sm:grid-cols-2">
+                    {{ ui.select("severity", "Gravité", options=severities, value=rule.severity) }}
+                    {{ ui.select("scope", "Portée", options=[["all", "Tous les serveurs"]] if sees_every_server else [], groups=scopes, value=rule.scope, hint="Pour un groupe ou un serveur, elle remplace la règle plus générale de même métrique et de même gravité.") }}
+                </div>
+                <label class="flex cursor-pointer items-center gap-2 self-start font-medium">
+                    <input type="checkbox" name="is_enabled" value="1" class="checkbox"{{ " checked" if is_enabled }}> Règle active
+                </label>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <a href="{{ route("alert_rules::index") }}" class="btn btn-ghost">Annuler</a>
+                <button type="submit" class="btn btn-primary">{{ "Enregistrer" if rule.id else "Ajouter" }}</button>
+            </div>
+        </form>
+
+        {% if rule.id %}
+        <form method="POST" action="{{ route("alert_rules::destroy", rule.id) }}" data-confirm="Supprimer la règle « {{ rule.name }} » ?">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn btn-danger">Supprimer la règle</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

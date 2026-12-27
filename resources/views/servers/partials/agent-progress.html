@@ -1,0 +1,11 @@
+{# Waits for the first news of an agent, then the page reloads. Rendered alone by `server_page::agent_progress`. #}
+{% import "components" as ui %}
+<div class="flex min-w-0 flex-col gap-4" hx-get="{{ route("server_agents::show", server.id) }}" hx-trigger="every 3s" hx-swap="outerHTML">
+    <p class="flex items-center gap-2.5 text-ink-2" role="status">
+        <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-r-transparent" aria-hidden="true"></span>
+        {% if agent.has_key %}Agent installé, en attente de ses premières métriques…{% else %}En attente du serveur. Cette page se met à jour toute seule.{% endif %}
+    </p>
+    {% if server.last_error %}
+    {% call ui.alert("bad") %}{{ server.last_error }}{% endcall %}
+    {% endif %}
+</div>

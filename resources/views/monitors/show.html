@@ -1,0 +1,87 @@
+{% extends "layouts.app" %}
+{% set title = monitor.name %}
+
+{% block content %}
+<header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+    <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 class="page-title min-w-0 break-words">{{ monitor.name }}</h1>
+            {{ ui.status_badge(monitor.status) }}
+            {% if not monitor.is_enabled %}<span class="badge">en pause{{ ui.icon("pause", attrs={"class": "size-3!"}) }}</span>{% endif %}
+        </div>
+        <p class="mt-1.5 font-mono text-xs break-all text-ink-3">
+            {% if monitor.target is startingwith("http") %}
+            <a href="{{ monitor.target }}" target="_blank" rel="noopener noreferrer" class="hover:text-accent">{{ monitor.target }} {{ ui.icon("external", attrs={"class": "mb-0.5 inline size-3!"}) }}<span class="sr-only"> (nouvel onglet)</span></a>
+            {% else %}
+            {{ monitor.target }}
+            {% endif %}
+        </p>
+    </div>
+    {% if can.manage_monitors %}
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="POST" action="{{ route("monitor_checks::store", monitor.id) }}">
+            {{ ui.form_fields() }}
+            <button type="submit" class="btn">{{ ui.icon("refresh") }} Vérifier maintenant</button>
+        </form>
+        <a href="{{ route("monitors::edit", monitor.id) }}" class="btn">Modifier</a>
+        <form method="POST" action="{{ route("monitors::destroy", monitor.id) }}" data-confirm="Supprimer la sonde {{ monitor.name }} et son historique ?">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn btn-danger">Supprimer</button>
+        </form>
+    </div>
+    {% endif %}
+</header>
+
+{% if monitor.status == "offline" and not error("connection") %}
+{% call ui.alert("bad") %}{{ monitor.last_error }}{% endcall %}
+{% endif %}
+
+{# The background shows through the gaps: hairlines between the figures, whatever the number of columns. #}
+<section class="border-y border-line bg-line" aria-label="État de la sonde">
+    <dl class="grid grid-cols-2 gap-px lg:grid-cols-4">
+        {% for figure in [
+            ["Disponibilité sur " ~ range|label("range"), ui.availability(availability), availability is not none and availability < 0.99],
+            ["Temps de réponse", monitor.latency|unit("milliseconds"), false],
+            ["Certificat valable", monitor.certificate_days|unit("days"), monitor.certificate_days is not none and monitor.certificate_days < 14],
+            ["Dernière vérification", monitor.last_checked_at|ago if monitor.last_checked_at else "jamais", false],
+        ] %}
+        <div class="bg-canvas py-4 pr-4 even:pl-5 lg:not-first:pl-6">
+            <dt class="text-ink-2">{{ figure[0] }}</dt>
+            <dd class="figure mt-1{{ " text-bad" if figure[2] }}">{{ figure[1] }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
+</section>
+
+<section class="flex flex-col gap-3">
+    {% call ui.section_header("Historique") %}
+    {{ ui.range_switch(range, route("monitors::show", monitor.id)) }}
+    {% endcall %}
+    {{ ui.chart("Temps de réponse", latency_chart, range, current=monitor.latency, height="h-56 sm:h-64") }}
+</section>
+
+<section class="flex flex-col gap-3">
+    {{ ui.section_header("Incidents") }}
+    {% if not incidents %}
+    <p class="rounded-panel border border-line bg-rail px-5 py-4 text-ink-2">Aucun incident enregistré.</p>
+    {% else %}
+    <ul class="panel divide-y divide-line">
+        {% for incident in incidents %}
+        <li class="flex items-start gap-3 px-5 py-3.5">
+            {{ ui.severity_icon(incident.severity, attrs={"class": "mt-0.5"}) }}
+            <div class="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-1 sm:flex-row sm:justify-between">
+                <div class="min-w-0">
+                    <p class="font-medium">{{ incident.title }}</p>
+                    {% if incident.detail %}<p class="mt-0.5 break-words text-ink-2">{{ incident.detail }}</p>{% endif %}
+                </div>
+                <div class="shrink-0 tabular-nums sm:text-right">
+                    <p class="{{ "font-medium text-bad" if incident.is_open else "text-ink-2" }}">{{ "en cours depuis" if incident.is_open else "a duré" }} {{ incident.duration|duration }}</p>
+                    {% if not incident.is_open %}<p class="mt-0.5 text-ink-3">{{ incident.opened_at|ago }}</p>{% endif %}
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
+{% endblock %}

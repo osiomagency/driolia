@@ -1,0 +1,70 @@
+{% extends "layouts.app" %}
+{% set title = "Canaux d'alerte" %}
+
+{% block content %}
+{% include "alerts.tabs" %}
+
+{% if emails_go_nowhere %}
+{% call ui.alert("warn") %}Le panel n'envoie pas encore d'e-mails : renseigne <code class="inline-code">MAIL_MAILER</code> et les réglages <code class="inline-code">MAIL_</code> dans <code class="inline-code">.env</code>.{% endcall %}
+{% endif %}
+
+{% if not channels %}
+{{ ui.empty_state("bell", "Aucun canal", "Les problèmes s'affichent dans le panel, mais personne n'est prévenu.") }}
+{% else %}
+<ul class="panel divide-y divide-line">
+    {% for channel in channels %}
+    <li class="grid items-center gap-x-6 gap-y-2 px-5 py-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_17rem]">
+        <div class="min-w-0">
+            <p class="flex items-center gap-2">
+                <span class="truncate font-medium{{ " text-ink-3" if not channel.is_enabled }}">{{ channel.name }}</span>
+                {% if not channel.is_enabled %}<span class="badge">Désactivé</span>{% endif %}
+            </p>
+            <p class="truncate text-xs text-ink-3">{{ channel.kind|label("channel") }}, {{ channel.masked_target }}</p>
+        </div>
+        <div class="min-w-0 text-xs">
+            <p class="text-ink-2">À partir de : {{ channel.minimum_severity|label("severity")|lower }}</p>
+            {% if channel.last_error %}
+            <p class="mt-0.5 break-words text-bad">Dernier envoi en échec : {{ channel.last_error }}</p>
+            {% elif channel.last_sent_at %}
+            <p class="mt-0.5 text-ink-3">Dernier envoi {{ channel.last_sent_at|ago }}</p>
+            {% endif %}
+        </div>
+        <div class="flex flex-wrap gap-1 max-lg:mt-1">
+            <form method="POST" action="{{ route("channel_tests::store", channel.id) }}">
+                {{ ui.form_fields() }}
+                <button type="submit" class="btn btn-small">Envoyer un test</button>
+            </form>
+            <form method="POST" action="{{ route("channels::update", channel.id) }}">
+                {{ ui.form_fields("PUT") }}
+                <input type="hidden" name="is_enabled" value="{{ 0 if channel.is_enabled else 1 }}">
+                <button type="submit" class="btn btn-ghost btn-small">{{ "Désactiver" if channel.is_enabled else "Activer" }}</button>
+            </form>
+            <form method="POST" action="{{ route("channels::destroy", channel.id) }}" data-confirm="Supprimer le canal « {{ channel.name }} » ?">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn btn-ghost btn-small text-bad hover:bg-bad-soft hover:text-bad">Supprimer</button>
+            </form>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+<section class="grid items-start gap-x-12 gap-y-5 border-t border-line pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <div>
+        <h2 class="section-title">Ajouter un canal</h2>
+        <p class="mt-1 max-w-prose text-pretty text-ink-2">Un canal te prévient quand un problème s'ouvre, à partir de la gravité que tu choisis.</p>
+    </div>
+    <form method="POST" action="{{ route("channels::store") }}" class="panel min-w-0 overflow-hidden">
+        {{ ui.form_fields() }}
+        <div class="grid items-start gap-5 p-5 sm:grid-cols-2 sm:p-6">
+            {{ ui.select("type", "Type", options=types, attrs={"data-toggles": "[data-channel-fields]"}) }}
+            {{ ui.field("name", "Nom", attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Équipe", "required": true}) }}
+            {% include "alerts.channel-fields" %}
+            {{ ui.select("minimum_severity", "Prévenir à partir de", options=severities, value="warning") }}
+        </div>
+        <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <button type="submit" class="btn btn-primary">Ajouter</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

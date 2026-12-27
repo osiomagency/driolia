@@ -1,0 +1,14 @@
+{% extends "layouts.guest" %}
+{% set title = "Double authentification" %}
+{% set heading = "Entre ton code" %}
+{% set subtitle = "Ouvre ton application d'authentification et recopie le code à six chiffres." %}
+
+{% block form %}
+<form method="POST" action="{{ route("two_factor_challenges::store") }}" class="flex flex-col gap-5">
+    {{ ui.form_fields() }}
+    {{ ui.field("code", "Code", mono=true, hint="Tu n'as pas ton téléphone ? Entre un de tes codes de secours.", attrs={"autocomplete": "one-time-code", "autocapitalize": "off", "spellcheck": "false", "required": true, "autofocus": true}) }}
+    <button type="submit" class="btn btn-primary h-11">Continuer</button>
+</form>
+
+<a href="{{ route("sessions::create") }}" class="link self-start">Retour à la connexion</a>
+{% endblock %}

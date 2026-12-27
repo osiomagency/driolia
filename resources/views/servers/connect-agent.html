@@ -1,0 +1,68 @@
+{# The page of a server that an agent has not connected yet. Variables: server (Server), agent (AgentState, see services/agent/install.rs). #}
+{% extends "layouts.app" %}
+{% set title = server.name %}
+
+{% block content %}
+<div class="flex w-full max-w-3xl flex-col gap-8">
+    <header>
+        <div class="flex flex-wrap items-center gap-3">
+            <h1 class="page-title min-w-0 break-words">Connecter {{ server.name }}</h1>
+            {{ ui.status_badge(server.status) }}
+        </div>
+        <p class="mt-1 text-ink-2">Lance la commande sur le serveur : son agent appelle le panel, qui le reconnaît aussitôt.</p>
+    </header>
+
+    <ol class="flex flex-col">
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 pb-8">
+            <span class="absolute top-9 bottom-2 left-3.5 hidden w-px bg-line-strong sm:block" aria-hidden="true"></span>
+            <span class="flex size-7 items-center justify-center rounded-full bg-accent-soft text-accent">
+                {{ ui.icon("check") }}<span class="sr-only">Étape faite</span>
+            </span>
+            <details class="group min-w-0"{{ " open" if error("connection") }}>
+                <summary class="flex min-h-7 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-control [&::-webkit-details-marker]:hidden">
+                    <h2 class="font-medium">Connexion</h2>
+                    <span class="min-w-0 text-ink-2">{{ server.connection_label }}</span>
+                    <span class="link ml-auto inline-flex items-center gap-1">Modifier {{ ui.icon("chevron-down", attrs={"class": "transition-transform group-open:rotate-180"}) }}</span>
+                </summary>
+
+                <form method="POST" action="{{ route("server_agents::store", server.id) }}" class="panel mt-4 -ml-11 flex flex-col gap-5 p-5 sm:ml-0 sm:p-6">
+                    {{ ui.form_fields() }}
+
+                    {% with choices = ["agent", "metrics_agent"], chosen = server.connection %}
+                    {% include "servers.partials.connection-choice" %}
+                    {% endwith %}
+
+                    <div>
+                        <button type="submit" class="btn">Changer et recréer la commande</button>
+                    </div>
+                </form>
+            </details>
+        </li>
+
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-3 pb-10" aria-current="step">
+            <span class="absolute top-9 bottom-2 left-3.5 hidden w-px bg-line sm:block" aria-hidden="true"></span>
+            <span class="flex size-7 items-center justify-center rounded-full border border-accent bg-accent-fill text-sm font-semibold text-white tabular-nums">2</span>
+            <h2 class="section-title">Installer l'agent</h2>
+            <div class="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
+                {% include "servers.partials.agent-install" %}
+            </div>
+        </li>
+
+        <li class="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 gap-y-3">
+            <span class="flex size-7 items-center justify-center rounded-full border border-accent bg-surface text-sm font-semibold text-accent tabular-nums">3</span>
+            <h2 class="section-title">Attendre le premier contact</h2>
+            <div class="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
+                {% include "servers.partials.agent-progress" %}
+            </div>
+        </li>
+    </ol>
+
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-6">
+        <p class="text-ink-3">Tu ne veux plus connecter ce serveur ?</p>
+        <form method="POST" action="{{ route("servers::destroy", server.id) }}" data-confirm="Retirer {{ server.name }} du panel ?">
+            {{ ui.form_fields("DELETE") }}
+            <button type="submit" class="btn btn-danger">Retirer ce serveur</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

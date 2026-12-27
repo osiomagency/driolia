@@ -1,0 +1,16 @@
+{% extends "layouts.app" %}
+{% set title = "Documentation de l'API" %}
+
+{% block content %}
+{% call ui.page_header("Documentation de l'API", "Tout ce que l'API renvoie. Pour essayer une adresse, clique sur « Authorize », colle un jeton, puis ouvre l'adresse et clique sur « Try it out ».") %}
+<a href="{{ route("openapi_documents::show") }}" download="openapi.json" class="btn">{{ ui.icon("download") }} openapi.json</a>
+<a href="{{ route("api_tokens::index") }}" class="btn">{{ ui.icon("key") }} Gérer les jetons</a>
+{% endcall %}
+
+<div id="api-docs" data-document="{{ route("openapi_documents::show") }}">
+    <p class="text-ink-2">Chargement de la documentation…</p>
+    <noscript>Active JavaScript pour afficher cette page.</noscript>
+</div>
+
+{{ vite("resources/css/api-docs.css", "resources/js/api-docs.js") }}
+{% endblock %}

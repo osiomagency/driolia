@@ -1,0 +1,98 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+{# Shared by the head of the list and by its rows, to line up without a table: each row is a link. #}
+{% set columns = "lg:grid-cols-[2.25rem_minmax(0,13rem)_minmax(0,1fr)_11rem_9.5rem_1rem] lg:gap-x-5" %}
+{% set filter = "?group=" ~ group_id if group_id else "" %}
+
+{% macro counted(count, one, many) %}{{ count }}&nbsp;{{ many if count > 1 else one }}{% endmacro %}
+
+{% set subtitle %}
+{%- if not summary.checked %}{{ "Aucun serveur contrôlé pour le moment." if servers }}
+{%- elif summary.critical %}{{ counted(summary.critical, "point critique", "points critiques") }} sur {{ counted(summary.critical_servers, "serveur", "serveurs") }}{% if summary.warning %}, {{ counted(summary.warning, "avertissement", "avertissements") }}{% endif %}.
+{%- elif summary.warning %}Aucun point critique, {{ counted(summary.warning, "avertissement", "avertissements") }}.
+{%- else %}Aucun point critique ni avertissement.
+{%- endif %}
+{%- if summary.checked and summary.never_checked %} {{ counted(summary.never_checked, "serveur n'a jamais été contrôlé", "serveurs n'ont jamais été contrôlés") }}.{% endif %}
+{%- if summary.outdated %} {{ counted(summary.outdated, "résultat date", "résultats datent") }} de plus de trois jours.{% endif -%}
+{% endset %}
+
+<div id="security-fleet" class="flex flex-col gap-6"{% if is_running %} hx-get="{{ route("security_reports::index") }}{{ filter }}" hx-trigger="every 4s" hx-select="#security-fleet" hx-target="this" hx-swap="outerHTML"{% endif %}>
+{% call ui.page_header("Sécurité des serveurs", subtitle) %}
+{% if can_check %}
+<form method="POST" action="{{ route("security_reports::store") }}{{ filter }}">
+    {{ ui.form_fields() }}
+    <button type="submit" class="btn btn-primary"{% if is_running %} disabled{% endif %}>
+        {{ ui.icon("refresh", attrs={"class": "motion-safe:animate-spin" if is_running else ""}) }} {{ "Contrôle en cours" if is_running else "Tout contrôler" }}
+    </button>
+</form>
+{% endif %}
+{% endcall %}
+
+<section class="flex flex-col gap-4">
+    {% if server_groups|length > 1 %}
+    <form method="GET" class="flex min-w-0 items-center gap-1 self-end">
+        <label for="group" class="sr-only">Groupe</label>
+        <select id="group" name="group" class="input h-8.5 w-auto max-w-56 rounded-full font-medium pointer-coarse:h-10 {{ "border-accent text-accent" if group_id else "border-dashed text-ink-2 shadow-none" }}" data-submit-on-change>
+            <option value="">Tous les groupes</option>
+            {% for group in server_groups if group[0] %}
+            <option value="{{ group[0] }}"{{ " selected" if group[0] == group_id }}>{{ group[1] }}</option>
+            {% endfor %}
+        </select>
+        {% if group_id %}
+        <a href="{{ route("security_reports::index") }}" class="btn btn-ghost btn-icon" aria-label="Effacer le filtre" title="Effacer le filtre">{{ ui.icon("x") }}</a>
+        {% endif %}
+    </form>
+    {% endif %}
+
+    {% if not servers %}
+    {{ ui.empty_state("shield", "Aucun serveur dans ce groupe." if group_id else "Aucun serveur pour le moment.") }}
+    {% else %}
+    <div class="panel divide-y divide-line overflow-hidden">
+        <div class="hidden px-5 py-2 text-xs font-medium text-ink-3 lg:grid {{ columns }}" aria-hidden="true">
+            {% for column in ["Note", "Serveur", "Le plus grave", "Points à corriger", "Contrôlé"] %}<span>{{ column }}</span>{% endfor %}
+        </div>
+        {% for server in servers %}
+        <a href="{{ route("servers::show", server.id, tab="security") }}" class="grid grid-cols-[2.25rem_minmax(0,1fr)_1rem] items-center gap-x-4 gap-y-1 px-5 py-3 -outline-offset-2 transition-colors hover:bg-sunken/60 {{ columns }}">
+            <span class="row-span-2 flex size-9 items-center justify-center self-start rounded-control text-base font-semibold lg:row-span-1 {{ "bg-ok-soft text-ok" if server.level == "ok" else "bg-warn-soft text-warn" if server.level == "warn" else "bg-bad-soft text-bad" if server.level == "bad" else "bg-sunken text-ink-3" }}">
+                {%- if server.letter %}<span class="sr-only">Note </span>{{ server.letter }}{% else %}<span aria-hidden="true">–</span><span class="sr-only">Sans note</span>{% endif -%}
+            </span>
+            <span class="min-w-0">
+                <span class="block truncate font-medium">{{ server.name }}</span>
+                <span class="block truncate text-xs text-ink-3">{% if server.score is not none %}{{ server.score }} sur 100{% if server.group %}, {% endif %}{% endif %}{{ server.group or "" }}</span>
+            </span>
+            {{ ui.icon("chevron-right", attrs={"class": "justify-self-end text-ink-3 lg:order-last"}) }}
+            <span class="col-start-2 col-end-4 flex min-w-0 items-start gap-2 lg:col-auto">
+                {% if server.obstacle %}
+                <span class="text-ink-3">{{ server.obstacle }}</span>
+                {% elif server.worst %}
+                {{ ui.severity_icon(server.worst[0], attrs={"class": "mt-0.5"}) }}<span class="min-w-0">{{ server.worst[1] }}</span>
+                {% elif server.letter %}
+                {{ ui.icon("check", attrs={"class": "mt-0.5 text-ok"}) }}<span class="text-ink-2">Rien à corriger</span>
+                {% elif server.last_error %}
+                <span class="min-w-0 break-words text-ink-2">{{ server.last_error }}</span>
+                {% else %}
+                <span class="text-ink-3">Jamais contrôlé</span>
+                {% endif %}
+            </span>
+            <span class="col-start-2 col-end-4 text-ink-2 empty:hidden lg:col-auto lg:empty:block">
+                {%- set counts = [] -%}
+                {%- if server.critical %}{% set counts = counts + [server.critical ~ ("\u00a0critiques" if server.critical > 1 else "\u00a0critique")] %}{% endif -%}
+                {%- if server.warning %}{% set counts = counts + [server.warning ~ ("\u00a0avertissements" if server.warning > 1 else "\u00a0avertissement")] %}{% endif -%}
+                {%- if server.info %}{% set counts = counts + [server.info ~ ("\u00a0informations" if server.info > 1 else "\u00a0information")] %}{% endif -%}
+                {%- if server.unverified %}{% set counts = counts + [server.unverified ~ ("\u00a0non\u00a0vérifiés" if server.unverified > 1 else "\u00a0non\u00a0vérifié")] %}{% endif -%}
+                {{- counts|join(", ") -}}
+            </span>
+            <span class="col-start-2 col-end-4 text-ink-3 empty:hidden lg:col-auto lg:empty:block">
+                {%- if server.is_running %}Contrôle en cours
+                {%- elif server.checked_at %}<span class="lg:sr-only">Contrôlé </span><span class="{{ "text-warn" if server.is_outdated }}">{{ server.checked_at|ago }}</span>
+                {%- if server.last_error %}<span class="block text-xs text-warn">Le dernier essai a échoué</span>{% endif %}
+                {%- endif -%}
+            </span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+</div>
+{% endblock %}

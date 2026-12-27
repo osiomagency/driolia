@@ -1,0 +1,100 @@
+{% extends "layouts.app" %}
+{% set title = "Accès" %}
+
+{% block content %}
+{% include "users.tabs" %}
+
+{% if session("password_link") %}
+<section class="panel flex flex-col gap-3 border-accent p-5">
+    <div>
+        <h2 class="section-title">Lien à transmettre</h2>
+        <p class="mt-0.5 text-ink-2">Il permet de choisir un mot de passe. Il est valable une heure et ne sera plus affiché.</p>
+    </div>
+    {{ ui.command_block("password-link", session("password_link"), label="Copier le lien") }}
+</section>
+{% endif %}
+
+<div class="flex flex-col divide-y divide-line">
+    <section class="grid items-start gap-x-12 gap-y-5 pb-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+            <h2 class="section-title">Comptes</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Le rôle d'un compte dit ce qu'il peut faire, et sur quels serveurs. Un lien de mot de passe permet à quelqu'un d'en choisir un nouveau.</p>
+        </div>
+
+        {# On small screens each row stacks: the actions would otherwise hide past the edge. #}
+        <div class="panel min-w-0 overflow-x-auto">
+            <table class="data-table max-sm:block">
+                <thead class="max-sm:sr-only">
+                    <tr>
+                        <th scope="col">Compte</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody class="max-sm:block">
+                    {% for user in users %}
+                    <tr class="max-sm:flex max-sm:flex-col max-sm:py-2">
+                        <td class="max-sm:pb-0.5">
+                            <p class="font-medium">{{ user.name }}{% if user.is_current %} <span class="font-normal text-ink-3">(toi)</span>{% endif %}</p>
+                            <p class="text-xs break-words text-ink-3">{{ user.email }}</p>
+                            <p class="text-xs text-ink-3">Dernière connexion : {{ user.last_login }}</p>
+                            {% if user.has_two_factor %}<p class="mt-0.5 flex items-center gap-1 text-xs text-ok">{{ ui.icon("shield", attrs={"class": "size-3.5"}) }} Double authentification</p>{% endif %}
+                        </td>
+                        <td class="max-sm:py-1">
+                            {% if not user.is_manageable %}
+                            <span class="text-ink-2">{{ user.role_name }}</span>
+                            {% else %}
+                            <form method="POST" action="{{ route("users::update", user.id) }}">
+                                {{ ui.form_fields("PUT") }}
+                                <select name="role_id" class="input h-8.5 w-44" aria-label="Rôle de {{ user.name }}" data-submit-on-change>
+                                    {% for id, name in roles %}<option value="{{ id }}"{{ " selected" if id == user.role_id }}>{{ name }}</option>{% endfor %}
+                                </select>
+                            </form>
+                            {% endif %}
+                        </td>
+                        {% if not user.is_manageable %}
+                        <td class="max-sm:hidden"></td>
+                        {% else %}
+                        <td class="max-sm:pt-0">
+                            <div class="flex flex-wrap gap-1 sm:justify-end 2xl:flex-nowrap">
+                                <form method="POST" action="{{ route("user_links::store", user.id) }}">
+                                    {{ ui.form_fields() }}
+                                    <button type="submit" class="btn btn-small">Lien de mot de passe</button>
+                                </form>
+                                <form method="POST" action="{{ route("user_devices::destroy", user.id) }}" data-confirm="Déconnecter {{ user.name }} de tous ses appareils ?">
+                                    {{ ui.form_fields("DELETE") }}
+                                    <button type="submit" class="btn btn-small">Déconnecter</button>
+                                </form>
+                                <form method="POST" action="{{ route("users::destroy", user.id) }}" data-confirm="Supprimer le compte de {{ user.name }} ?">
+                                    {{ ui.form_fields("DELETE") }}
+                                    <button type="submit" class="btn btn-ghost btn-small text-bad hover:bg-bad-soft hover:text-bad">Supprimer</button>
+                                </form>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="grid items-start gap-x-12 gap-y-5 py-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+            <h2 class="section-title">Ajouter une personne</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Tu obtiens un lien à lui transmettre, avec lequel elle choisit son mot de passe.</p>
+        </div>
+        <form method="POST" action="{{ route("users::store") }}" class="panel min-w-0 overflow-hidden">
+            {{ ui.form_fields() }}
+            <div class="grid items-start gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                {{ ui.field("name", "Nom", attrs={"maxlength": 80, "autocomplete": "off", "required": true}) }}
+                {{ ui.field("email", "Adresse e-mail", type="email", attrs={"autocomplete": "off", "required": true}) }}
+                {{ ui.select("role_id", "Rôle", options=roles, value=default_role_id) }}
+            </div>
+            <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <button type="submit" class="btn btn-primary">Ajouter</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

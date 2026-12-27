@@ -1,0 +1,204 @@
+{% extends "layouts.app" %}
+{% set title = "Connexion" %}
+{% set row = "grid items-start gap-x-12 gap-y-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" %}
+{% set has_usable_passkey = passkeys|selectattr("rp_id", "equalto", rp_id)|list|length > 0 %}
+
+{% block content %}
+{% include "account.tabs" %}
+
+{% call ui.state_panel(protection.title, protection.next, level=protection.level) %}
+{% if origin and not passkeys %}
+<button type="button" class="btn{{ " btn-primary" if not two_factor_setup }}" data-open-dialog="#add-passkey">{{ ui.icon("plus") }} Ajouter une clé d'accès</button>
+{% endif %}
+{% endcall %}
+
+{% for name in ["passkeys", "only_passkeys", "two_factor", "recovery_codes"] if error(name) %}
+{% call ui.alert("bad") %}{{ error(name) }}{% endcall %}
+{% endfor %}
+
+<div class="flex flex-col divide-y divide-line">
+    <section class="{{ row }} pt-2" id="passkeys">
+        <div>
+            <h2 class="section-title">Clés d'accès</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Tu entres avec ton empreinte, ton visage ou le code de ton appareil, sans mot de passe ni code. Une clé ne marche que sur ce panel : un faux site ne peut pas te la prendre.</p>
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+            {% if unavailable %}
+            {% call ui.alert("warn") %}{% include "account.passkeys-unavailable" %}{% endcall %}
+            {% else %}
+            <div data-passkey-origin="{{ origin }}" hidden>
+                {% call ui.alert("warn") %}Le panel attend les clés d'accès sur <a href="{{ origin }}/account/sign-in" class="underline">{{ origin }}</a>. Ouvre cette adresse pour en ajouter une, ou corrige <code class="inline-code">APP_URL</code>.{% endcall %}
+            </div>
+            {% endif %}
+
+            <div class="panel min-w-0 overflow-hidden">
+                {% if passkeys %}
+                <ul class="divide-y divide-line">
+                    {% for passkey in passkeys %}
+                    <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-control bg-sunken text-ink-2">{{ ui.icon("key") }}</span>
+                        <div class="min-w-0 flex-1 basis-48">
+                            <p class="font-medium break-words">{{ passkey.name }}</p>
+                            {% if passkey.rp_id != rp_id %}
+                            <p class="text-xs text-warn">Créée pour {{ passkey.rp_id }} : elle ne marche plus ici, retire-la.</p>
+                            {% else %}
+                            <p class="text-xs text-pretty text-ink-3">{{ "Synchronisée entre tes appareils" if passkey.is_synced else "Sur un seul appareil" }} · {% if passkey.last_used_at %}utilisée {{ passkey.last_used_at|ago }}{% else %}pas encore utilisée{% endif %} · ajoutée le {{ passkey.created_at|moment }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-ghost btn-small" data-open-dialog="#rename-passkey-{{ passkey.id }}" aria-label="Renommer {{ passkey.name }}">Renommer</button>
+                            <form method="POST" action="{{ route("account_passkeys::destroy", passkey.id) }}" data-confirm="Retirer la clé d'accès « {{ passkey.name }} » ? Les sessions ouvertes avec elle seront fermées.">
+                                {{ ui.form_fields("DELETE") }}
+                                <button type="submit" class="btn btn-ghost btn-small text-bad hover:bg-bad-soft hover:text-bad" aria-label="Retirer {{ passkey.name }}">Retirer</button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if origin %}
+                <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+                    <button type="button" class="btn" data-open-dialog="#add-passkey">{{ ui.icon("plus") }} Ajouter une clé</button>
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="px-5 py-4 text-ink-2 sm:px-6">Aucune clé d'accès pour l'instant.</p>
+                {% endif %}
+            </div>
+
+            {% if only_passkeys or has_usable_passkey %}
+            <form method="POST" action="{{ route("account_sign_ins::update") }}" class="panel flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6">
+                {{ ui.form_fields("PUT") }}
+                <div class="min-w-0 flex-1 basis-60">
+                    <h3 class="flex flex-wrap items-center gap-2 font-medium">Seulement avec une clé d'accès {% if only_passkeys %}<span class="badge badge-ok">activé</span>{% endif %}</h3>
+                    <p class="mt-0.5 text-pretty text-ink-2">
+                        {%- if only_passkeys %}Ton mot de passe est refusé à la connexion.
+                        {%- elif can_do_without_password %}Ton mot de passe ne suffira plus pour entrer, même si quelqu'un le trouve.
+                        {%- else %}Il te faut d'abord une deuxième clé, ou des codes de secours.
+                        {%- endif -%}
+                    </p>
+                </div>
+                {% if only_passkeys %}
+                <button type="submit" class="btn">Accepter de nouveau le mot de passe</button>
+                {% elif can_do_without_password %}
+                <button type="submit" name="only_passkeys" value="1" class="btn btn-primary">Refuser le mot de passe</button>
+                {% endif %}
+            </form>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if has_usable_passkey or has_two_factor %}
+    <section class="{{ row }}" id="recovery-codes-section">
+        <div>
+            <h2 class="section-title">Codes de secours</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Chacun remplace une fois ta clé d'accès ou le code de l'application, avec ton mot de passe. Garde-les hors de tes appareils.</p>
+        </div>
+        <div class="panel min-w-0 overflow-hidden">
+            {% if recovery_codes %}
+            <div class="flex flex-col gap-3 p-5 sm:p-6">
+                <p class="text-pretty">Note-les maintenant : ils ne seront plus affichés.</p>
+                <pre id="recovery-codes" class="rounded-control border border-line bg-rail px-4 py-3 font-mono text-xs/relaxed sm:columns-2">{{ recovery_codes|join("\n") }}</pre>
+                <button type="button" class="btn btn-small self-start" data-copy="#recovery-codes">Copier les codes</button>
+            </div>
+            {% else %}
+            <form method="POST" action="{{ route("two_factor_recovery_codes::store") }}" class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6"{% if recovery_code_count %} data-confirm="Créer de nouveaux codes ? Les anciens ne marcheront plus."{% endif %}>
+                {{ ui.form_fields() }}
+                <p class="min-w-0 flex-1 basis-60">{% if recovery_code_count %}Il te reste {{ recovery_code_count }} code{{ "s" if recovery_code_count > 1 }} de secours.{% else %}Tu n'as pas de code de secours.{% endif %}</p>
+                <button type="submit" class="btn">{{ "Créer de nouveaux codes" if recovery_code_count else "Créer des codes" }}</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="{{ row }}">
+        <div>
+            <h2 class="section-title">Mot de passe</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Le changer déconnecte tous tes autres appareils.</p>
+        </div>
+        <form method="POST" action="{{ route("account_passwords::update") }}" class="panel min-w-0 overflow-hidden">
+            {{ ui.form_fields("PUT") }}
+            <input type="text" name="username" value="{{ email }}" autocomplete="username" hidden>
+            <div class="grid items-start gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                {% if has_password %}
+                <div class="sm:col-span-2 sm:w-[calc(50%-0.625rem)]">
+                    {{ ui.field("current_password", "Mot de passe actuel", form="password", type="password", attrs={"autocomplete": "current-password", "required": true}) }}
+                </div>
+                {% endif %}
+                {{ ui.field("password", "Nouveau mot de passe", form="password", type="password", hint="12 caractères au moins.", attrs={"autocomplete": "new-password", "minlength": 12, "required": true}) }}
+                {{ ui.field("password_confirmation", "Confirme le nouveau mot de passe", form="password", type="password", attrs={"autocomplete": "new-password", "required": true}) }}
+            </div>
+            <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <button type="submit" class="btn">Changer le mot de passe</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="{{ row }}" id="two-factor">
+        <div>
+            <h2 class="section-title flex items-center gap-2">Application de codes {% if has_two_factor %}<span class="badge badge-ok">activée</span>{% endif %}</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Après le mot de passe, le panel demande un code affiché sur ton téléphone. Une clé d'accès s'en passe.</p>
+        </div>
+        <div class="panel min-w-0 overflow-hidden">
+            {% if two_factor_setup %}
+            <div class="p-5 sm:p-6">{% include "account.application-setup" %}</div>
+            <form method="POST" action="{{ route("two_factor::destroy") }}" class="border-t border-line bg-rail px-5 py-3 sm:px-6">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn btn-ghost">Annuler</button>
+            </form>
+            {% elif has_two_factor %}
+            <form method="POST" action="{{ route("two_factor::destroy") }}" class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6" data-confirm="Désactiver l'application ? Ton mot de passe ne sera plus suivi d'un code.">
+                {{ ui.form_fields("DELETE") }}
+                <p class="min-w-0 flex-1 basis-60">Un code est demandé après ton mot de passe.</p>
+                <button type="submit" class="btn btn-danger">Désactiver</button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ route("two_factor::store") }}" class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:px-6">
+                {{ ui.form_fields() }}
+                <p class="min-w-0 flex-1 basis-60">Aucune application. Il en faut une comme Google Authenticator, 1Password ou Bitwarden.</p>
+                <button type="submit" class="btn">Configurer</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+</div>
+
+{% set dialog = "m-auto w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" %}
+
+{% if origin %}
+<dialog id="add-passkey" class="{{ dialog }}" aria-labelledby="add-passkey-title">
+    <form method="POST" data-passkey-scope data-passkey-register
+          data-challenge-url="{{ route("account_passkey_challenges::store") }}" data-answer-url="{{ route("account_passkeys::store") }}">
+        <div class="flex flex-col gap-5 p-5 sm:p-6">
+            <div>
+                <h2 id="add-passkey-title" class="section-title">Ajouter une clé d'accès</h2>
+                <p class="mt-1 text-pretty text-ink-2">Ton navigateur te demandera ton empreinte, ton visage ou le code de ton appareil. Il peut aussi la créer sur ton téléphone.</p>
+            </div>
+            {{ ui.field("name", "Nom", id="passkey-name", value=suggested_name, hint="Pour la reconnaître dans la liste.", attrs={"maxlength": 60, "autocomplete": "off", "required": true}) }}
+            <p class="text-pretty text-bad" role="alert" data-passkey-message hidden></p>
+        </div>
+        <div class="flex flex-row-reverse gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <button type="submit" class="btn btn-primary">Continuer</button>
+            <button type="button" class="btn btn-ghost" data-close-dialog>Annuler</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+
+{% for passkey in passkeys %}
+<dialog id="rename-passkey-{{ passkey.id }}" class="{{ dialog }}" aria-label="Renommer {{ passkey.name }}">
+    <form method="POST" action="{{ route("account_passkeys::update", passkey.id) }}">
+        {{ ui.form_fields("PUT") }}
+        <div class="p-5 sm:p-6">
+            {{ ui.field("name", "Nom de la clé d'accès", id="name-" ~ passkey.id, form="passkey", value=passkey.name, attrs={"maxlength": 60, "autocomplete": "off", "required": true}) }}
+        </div>
+        <div class="flex flex-row-reverse gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="button" class="btn btn-ghost" data-close-dialog>Annuler</button>
+        </div>
+    </form>
+</dialog>
+{% endfor %}
+
+{{ vite("resources/js/passkeys.js") }}
+{% endblock %}

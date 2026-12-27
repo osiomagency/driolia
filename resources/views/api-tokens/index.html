@@ -1,0 +1,88 @@
+{% extends "layouts.app" %}
+{% set title = "API" %}
+
+{% block content %}
+{% call ui.page_header("API", "Lis les données du panel depuis tes scripts, tes tableaux de bord ou une autre application. L'API ne modifie rien.") %}
+<a href="{{ route("api_docs::index") }}" class="btn">{{ ui.icon("book") }} Ouvrir la documentation</a>
+{% endcall %}
+
+{% if session("api_token") %}
+<section class="panel flex flex-col gap-3 border-accent p-5">
+    <div>
+        <h2 class="section-title">Ton nouveau jeton</h2>
+        <p class="mt-0.5 text-ink-2">Copie-le maintenant : il ne sera plus affiché.</p>
+    </div>
+    {{ ui.command_block("api-token", session("api_token"), label="Copier le jeton") }}
+</section>
+{% endif %}
+
+<div class="flex flex-col divide-y divide-line border-t border-line">
+    <section class="grid items-start gap-x-12 gap-y-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+            <h2 class="section-title">Tes jetons</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Un jeton agit avec ton compte et ton rôle. Il reste valable quand tu changes de mot de passe : révoque-le si tu ne t'en sers plus.</p>
+        </div>
+
+        {% if tokens %}
+        <ul class="panel min-w-0 divide-y divide-line overflow-hidden">
+            {% for token in tokens %}
+            <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3">
+                <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium break-words">
+                        {{ token.name }}
+                        <span class="badge{{ " badge-accent" if token.is_full }}">{{ "accès complet" if token.is_full else "état seulement" }}</span>
+                        {% if token.is_expired %}<span class="badge badge-bad">expiré</span>{% endif %}
+                    </p>
+                    <p class="mt-0.5 text-xs text-ink-3">
+                        {% if token.last_used_at %}Utilisé {{ token.last_used_at|ago }}{% else %}Jamais utilisé{% endif %}{% if not token.expires_at %}, n'expire jamais{% elif not token.is_expired %}, expire {{ token.expires_at|ago }}{% endif %}
+                    </p>
+                </div>
+                <form method="POST" action="{{ route("api_tokens::destroy", token.id) }}" data-confirm="Révoquer « {{ token.name }} » ? Ce qui s'en sert n'aura plus accès au panel.">
+                    {{ ui.form_fields("DELETE") }}
+                    <button type="submit" class="btn btn-ghost btn-small text-bad hover:bg-bad-soft hover:text-bad">Révoquer</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-ink-3">Aucun jeton pour l'instant.</p>
+        {% endif %}
+    </section>
+
+    <section class="grid items-start gap-x-12 gap-y-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+            <h2 class="section-title">Créer un jeton</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Fais-en un par usage, pour pouvoir en révoquer un sans couper les autres.</p>
+        </div>
+        <form method="POST" action="{{ route("api_tokens::store") }}" class="panel min-w-0 overflow-hidden">
+            {{ ui.form_fields() }}
+            <div class="grid items-start gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                {{ ui.field("name", "Nom", attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Tableau de bord Grafana", "required": true}) }}
+                {{ ui.select("lifetime", "Expire après", options=lifetimes, value=365) }}
+                <div class="sm:col-span-2">
+                    {{ ui.select("access", "Accès", options=accesses, value="state") }}
+                </div>
+            </div>
+            <div class="flex justify-end border-t border-line bg-rail px-5 py-3 sm:px-6">
+                <button type="submit" class="btn btn-primary">Créer le jeton</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="flex flex-col gap-5 py-8">
+        <div>
+            <h2 class="section-title">Utiliser l'API</h2>
+            <p class="mt-1 max-w-prose text-pretty text-ink-2">Envoie le jeton dans l'en-tête <code class="inline-code">Authorization</code>. Les réponses sont en JSON et les dates en UTC. La <a href="{{ route("api_docs::index") }}" class="link">documentation</a> décrit chaque adresse et permet de l'essayer.</p>
+        </div>
+        {{ ui.command_block("api-example", 'curl -H "Authorization: Bearer TON_JETON" ' ~ api_url ~ "/servers", label="Copier l'exemple") }}
+        <ul class="flex max-w-prose list-disc flex-col gap-1 pl-5 text-ink-2">
+            <li>Les longues listes viennent par pages de 50. Suis <code class="inline-code">next_page_url</code> jusqu'à ce qu'il soit vide, ou demande jusqu'à 200 lignes avec <code class="inline-code">per_page</code>.</li>
+            <li>La limite est de 120 requêtes par minute, et de 20 pour celles qui interrogent un serveur en direct.</li>
+            <li>Un paramètre inconnu ou mal écrit est refusé avec une erreur 422 qui le nomme.</li>
+        </ul>
+
+        <h3 class="mt-2 font-semibold">Grafana</h3>
+        <p class="max-w-prose text-pretty text-ink-2">Le panel est fourni avec une source de données pour Grafana et un tableau de bord prêt à l'emploi. Crée un jeton limité à l'état des serveurs, puis suis <code class="inline-code">grafana/README.md</code> dans le dossier du panel.</p>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{# Variables: servers, a list of {id, name, is_online, server_group_id}, and has_metrics_agents (bool). See setUpFleet() in app.js. #}
+{% extends "layouts.app" %}
+{% set title = "Commande groupée" %}
+
+{% block content %}
+{% include "fleet.tabs" %}
+
+<p class="max-w-prose text-pretty text-ink-2">Lance la même commande sur plusieurs serveurs en parallèle et compare les sorties.{% if has_metrics_agents %} Les serveurs dont l'agent n'envoie que ses métriques n'apparaissent pas ici.{% endif %}</p>
+
+{% if not servers %}
+{% call ui.empty_state("terminal", "Aucun serveur connecté pour l'instant.") %}
+{% if can.manage_servers %}<a href="{{ route("servers::create") }}" class="btn btn-primary">Ajouter un serveur</a>{% endif %}
+{% endcall %}
+{% else %}
+<div class="grid items-start gap-6 xl:grid-cols-[19rem_minmax(0,1fr)]" data-fleet>
+    <section class="panel overflow-hidden xl:sticky xl:top-20" role="group" aria-labelledby="fleet-targets">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-2 pr-2 pl-4">
+            <h2 id="fleet-targets" class="font-semibold">Serveurs visés</h2>
+            <button type="button" class="btn btn-ghost btn-small" data-fleet-toggle>Tout cocher ou décocher</button>
+        </div>
+        <div class="flex max-h-60 flex-col gap-2 overflow-y-auto p-2 xl:max-h-[calc(100vh-10rem)]">
+            {% for id, name in server_groups %}
+            {% set members = servers|selectattr("server_group_id", "eq", id)|list %}
+            {% if members %}
+            <div data-fleet-group>
+                {% if server_groups|length > 1 %}
+                <label class="flex h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 transition-colors hover:bg-sunken has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent pointer-coarse:h-11">
+                    <input type="checkbox" class="checkbox outline-none" data-fleet-group-toggle aria-label="Tout le groupe {{ name }}">
+                    <span class="min-w-0 flex-1 truncate font-semibold">{{ name }}</span>
+                    <span class="text-xs text-ink-3 tabular-nums">{{ members|length }}</span>
+                </label>
+                {% endif %}
+                <div class="grid gap-0.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1{{ " pl-4" if server_groups|length > 1 }}">
+                    {% for server in members %}
+                    <label class="flex h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 transition-colors hover:bg-sunken has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent pointer-coarse:h-11 text-ink-2 has-checked:font-medium has-checked:text-ink">
+                        <input type="checkbox" name="servers" class="checkbox outline-none"
+                               data-name="{{ server.name }}"
+                               data-url="{{ route("server_commands::store", server.id) }}"{{ " checked" if server.is_online }}>
+                        <span class="min-w-0 flex-1 truncate" title="{{ server.name }}">{{ server.name }}</span>
+                        {% if not server.is_online %}<span class="text-xs text-bad">hors ligne</span>{% endif %}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="flex min-w-0 flex-col gap-6">
+        <form class="flex flex-col gap-2 sm:flex-row" data-fleet-form>
+            <label for="fleet-command" class="sr-only">Commande</label>
+            <div class="relative min-w-0 flex-1">
+                <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-mono text-ink-3" aria-hidden="true">$</span>
+                <input id="fleet-command" name="command" type="text" class="input h-11 pl-8 font-mono" required maxlength="4000"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uptime">
+            </div>
+            <button type="submit" class="btn btn-primary h-11 px-4">{{ ui.icon("play") }} Exécuter partout</button>
+        </form>
+
+        {# Emptied by setUpFleet() at each run, then filled with one copy of the template per server. #}
+        <div class="flex flex-col gap-4" data-fleet-results>
+            <p class="rounded-panel border border-dashed border-line-strong px-6 py-12 text-center text-ink-3">Les sorties s'affichent ici, serveur par serveur.</p>
+        </div>
+    </div>
+
+    <template>
+        <section class="panel min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5">
+                <h2 class="min-w-0 truncate font-medium" data-fleet-name></h2>
+                <span class="flex items-center gap-1.5 text-xs text-ink-3" data-fleet-status><span class="size-3 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>En cours…</span>
+            </div>
+            <pre class="terminal-output max-h-80 min-h-13 rounded-none border-0 border-t" data-terminal-output></pre>
+        </section>
+    </template>
+</div>
+{% endif %}
+{% endblock %}

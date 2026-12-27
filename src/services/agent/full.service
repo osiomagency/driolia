@@ -1,0 +1,17 @@
+[Unit]
+Description=Agent Driolia (accès complet)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/bin/sh /usr/local/lib/driolia-agent/agent.sh
+Restart=always
+RestartSec=5
+# Une commande en cours, par exemple une mise à jour, survit au redémarrage de l'agent.
+KillMode=process
+OOMPolicy=continue
+TasksMax=infinity
+
+[Install]
+WantedBy=multi-user.target

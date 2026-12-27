@@ -1,0 +1,74 @@
+{# The services of a server. Rendered alone inside #services-panel. #}
+{% import "components" as ui %}
+{% include "servers.partials.notices" %}
+
+{% if services %}
+{% set failed_count = services|selectattr("active", "equalto", "failed")|list|length %}
+<section class="flex flex-col gap-4" data-filter-list>
+    {% call ui.section_header(services|length ~ (" services" if services|length > 1 else " service"), (failed_count ~ " en échec") if failed_count else none) %}
+    <label class="w-full sm:w-64">
+        <span class="sr-only">Filtrer les services</span>
+        <input type="search" class="input" placeholder="Filtrer, par exemple nginx" data-filter-input>
+    </label>
+    {% endcall %}
+
+    {# On a phone each row becomes a small grid: name and state, then the actions. #}
+    <div class="panel overflow-hidden">
+        <table class="data-table max-sm:block">
+            <thead class="max-sm:sr-only">
+                <tr>
+                    <th scope="col" class="pl-5!">Service</th>
+                    <th scope="col">État</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody class="max-sm:block">
+                {% for service in services %}
+                {% set is_running = service.sub == "running" %}
+                {% set has_failed = service.active == "failed" %}
+                <tr class="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]" data-filter-item>
+                    <td class="w-full max-w-0 pl-5! max-sm:max-w-none">
+                        <p class="truncate font-mono text-xs font-medium" title="{{ service.unit }}">{{ service.unit }}</p>
+                        <p class="mt-0.5 truncate text-xs text-ink-3" title="{{ service.description }}">{{ service.description }}</p>
+                    </td>
+                    <td class="sm:min-w-32">
+                        <span class="badge {{ "badge-bad" if has_failed else "badge-ok" if is_running }}">
+                            {{- "en échec" if has_failed else "en marche" if is_running else "terminé" if service.active == "active" else "arrêté" -}}
+                        </span>
+                    </td>
+                    <td class="pr-3! max-sm:col-span-2 max-sm:pt-0! max-sm:pl-3!">
+                        {% if can.control_services or can.read_logs %}
+                        <div class="flex gap-0.5 sm:justify-end">
+                            {% if can.control_services %}
+                            {% for action, label in ([["restart", "Redémarrer"], ["stop", "Arrêter"]] if is_running else [["start", "Démarrer"]]) %}
+                            <button type="button" class="btn btn-ghost btn-small"
+                                    hx-post="{{ route("server_services::store", server_id) }}"
+                                    hx-vals='{{ {"unit": service.unit, "action": action}|tojson }}'
+                                    hx-target="#services-panel"
+                                    hx-disabled-elt="this"
+                                    {% if action != "start" %}hx-confirm="{{ label }} {{ service.unit }} ?"{% endif %}>
+                                {{ label }}
+                            </button>
+                            {% endfor %}
+                            {% endif %}
+                            {% if can.read_logs %}
+                            <button type="button" class="btn btn-ghost btn-small"
+                                    hx-get="{{ route("server_services::show", server_id) }}"
+                                    hx-vals='{{ {"unit": service.unit}|tojson }}'
+                                    hx-target="#logs-content"
+                                    data-open-dialog="#logs-dialog">
+                                Journal
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% elif not failure %}
+{{ ui.empty_state("settings", "Aucun service systemd trouvé sur ce serveur.") }}
+{% endif %}

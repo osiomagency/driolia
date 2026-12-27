@@ -1,0 +1,48 @@
+{# A server of the dashboard, which checks it again on its own. Rendered alone by `dashboard::refreshed_row`. #}
+{% import "components" as ui %}
+<li
+    class="relative grid grid-cols-3 items-start gap-x-4 gap-y-4 border-t border-line px-5 py-4 transition-colors hover:bg-sunken/60 max-lg:first-of-type:border-t-0 lg:col-span-full lg:grid-cols-subgrid lg:items-center lg:gap-x-8 lg:py-3.5"
+    data-server-row
+    {% if server.status != "pending" %}
+    hx-post="{{ route("server_checks::store", server.id) }}"
+    hx-trigger="{% if server.refresh_now %}load delay:150ms, {% endif %}every 30s"
+    hx-swap="outerHTML"
+    {% endif %}
+>
+    <div class="col-span-full flex min-w-0 items-center gap-3 lg:col-span-1">
+        {{ ui.status_dot(server.status) }}
+        <div class="min-w-0">
+            <a href="{{ route("servers::show", server.id) }}" class="block truncate font-medium after:absolute after:inset-0">{{ server.name }}</a>
+            <p class="truncate font-mono text-xs text-ink-3">{{ server.address }}</p>
+        </div>
+    </div>
+
+    {% if server.usage %}
+    {% set usage = server.usage %}
+    <div class="flex min-w-0 flex-col gap-1.5 lg:flex-row lg:items-center lg:gap-4">
+        <span class="flex justify-between gap-1 text-xs whitespace-nowrap lg:w-10 lg:shrink-0">
+            <span class="text-ink-3 lg:sr-only">Processeur</span>
+            <span class="font-medium tabular-nums">{{ usage.cpu|unit("percent") }}</span>
+        </span>
+        {{ ui.sparkline(usage.cpu_history, "Processeur de " ~ server.name ~ " sur la dernière heure", attrs={"class": "max-lg:h-4"}) }}
+    </div>
+    {{ ui.meter("Mémoire", usage.memory_percent, detail=usage.memory_total|bytes, label_hidden=true, warn_at=90, bad_at=101) }}
+    {{ ui.meter("Disque", usage.disk_percent, detail=usage.disk_total|bytes, label_hidden=true) }}
+    <span class="hidden text-right text-xs whitespace-nowrap text-ink-2 tabular-nums lg:block">{{ usage.uptime|duration }}</span>
+    {% elif server.status == "pending" %}
+    <p class="col-span-full text-ink-2 lg:col-span-4">
+        En attente de connexion.{% if can.manage_servers %} <span class="font-medium text-accent">Terminer la connexion</span>{% endif %}
+    </p>
+    {% else %}
+    <p class="col-span-full min-w-0 truncate text-bad lg:col-span-4">
+        Hors ligne{% if server.last_seen_at %}, dernière réponse {{ server.last_seen_at|ago }}{% endif %}
+    </p>
+    {% endif %}
+
+    {{ ui.icon("chevron-right", attrs={"class": "hidden text-ink-3 lg:block"}) }}
+</li>
+
+{% if is_refresh is defined %}
+{{ ui.status_dot(server.status, attrs={"id": "nav-status-" ~ server.id, "hx-swap-oob": "true"}) }}
+{{ ui.problem_count(open_problem_count, attrs={"hx-swap-oob": "true"}) }}
+{% endif %}

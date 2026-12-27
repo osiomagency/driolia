@@ -1,0 +1,18 @@
+{% extends "layouts.guest" %}
+{% set title = "Clé d'accès perdue" %}
+{% set heading = "Entre avec un code de secours" %}
+{% set subtitle = "Il remplace ta clé d'accès, une seule fois. Tu pourras ensuite en créer une nouvelle." %}
+
+{% block form %}
+<form method="POST" action="{{ route("recovery_sessions::store") }}" class="flex flex-col gap-5">
+    {{ ui.form_fields() }}
+    {{ ui.field("email", "Adresse e-mail", type="email", attrs={"autocomplete": "username", "required": true, "autofocus": true}) }}
+    {{ ui.field("password", "Mot de passe", type="password", attrs={"autocomplete": "current-password", "required": true}) }}
+    {{ ui.field("recovery_code", "Code de secours", mono=true, attrs={"autocomplete": "off", "autocapitalize": "off", "spellcheck": "false", "required": true}) }}
+    <button type="submit" class="btn btn-primary h-11">Se connecter</button>
+</form>
+
+<p class="text-pretty text-ink-2">Plus aucun code ? Sur la machine du panel, lance <code class="inline-code">{{ "panel:user ton@adresse"|panel_command }} <span class="whitespace-nowrap">--without-passkeys</span></code>.</p>
+
+<a href="{{ route("sessions::create") }}" class="link self-start">Retour à la connexion</a>
+{% endblock %}

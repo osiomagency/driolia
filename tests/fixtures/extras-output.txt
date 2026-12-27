@@ -1,0 +1,18 @@
+
+@@containers
+web|Up 3 days (healthy)
+worker|Up 2 hours (unhealthy)
+cron|Restarting (1) 5 seconds ago
+backup|Exited (0) 2 days ago
+
+@@container_stats
+web|12.50%|256MiB / 7.63GiB
+worker|0.31%|1.2GB / 7.63GiB
+
+@@custom_1
+17
+
+@@custom_2
+Total : -3,5 euros
+
+@@custom_3

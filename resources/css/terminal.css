@@ -1,0 +1,21 @@
+@import '@xterm/xterm/css/xterm.css';
+
+/* Around the text, inside what the size in characters is computed from. */
+.terminal-screen .xterm {
+    height: 100%;
+    padding: 0.625rem 0 0.625rem 0.875rem;
+}
+
+.terminal-screen .xterm .xterm-viewport {
+    background: none;
+}
+
+/* The one that holds what is being typed: phones zoom in on a field whose text is smaller. */
+.terminal-screen .xterm-helper-textarea {
+    font-size: 1rem;
+}
+
+/* Two fingers still zoom, one scrolls the terminal rather than the page: see scrollWithFinger() in terminal.js. */
+.terminal-screen {
+    touch-action: pinch-zoom;
+}

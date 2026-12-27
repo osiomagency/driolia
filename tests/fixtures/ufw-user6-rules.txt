@@ -1,0 +1,13 @@
+deny any any ::/0 any 2001:db8:bad::1 in
+allow tcp 22 ::/0 any ::/0 in comment=5353482c207574696c6973c3a920706172206c652070616e656c
+limit tcp 2222 ::/0 any ::/0 in
+allow tcp 80,443 ::/0 any ::/0 in
+allow any 8080 ::/0 any ::/0 in
+allow tcp 5432 ::/0 any 2001:db8::/32 in
+allow udp 60000:61000 ::/0 any ::/0 in
+allow tcp 9000 ::/0 any ::/0 in_enp0s2
+allow any 53 ::/0 any ::/0 out
+reject tcp 25 ::/0 any ::/0 in
+allow tcp 22 ::/0 any ::/0 OpenSSH - in
+allow tcp 80,443 ::/0 any ::/0 Nginx%20Full - in
+allow_log tcp 8443 ::/0 any ::/0 in

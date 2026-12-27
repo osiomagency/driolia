@@ -1,0 +1,54 @@
+{% extends "layouts.guest" %}
+{% set title = "Confirmation" %}
+{% set heading = "Encore une étape" if is_required_to_enter else "Confirme que c'est toi" %}
+{% if not is_required_to_enter %}
+{% set subtitle = "Ce que tu vas faire est sensible. Cette confirmation vaut 30 minutes." %}
+{% elif asks_for_passkey %}
+{% set subtitle = "Ton compte s'ouvre seulement avec une clé d'accès." %}
+{% else %}
+{% set subtitle = "Le panel demande plus qu'un mot de passe." %}
+{% endif %}
+
+{% block form %}
+{% if has_passkeys %}
+<div class="flex flex-col gap-3" data-passkey-scope>
+    <button type="button" class="btn btn-primary h-11" data-passkey-confirm autofocus
+            data-challenge-url="{{ route("confirmation_challenges::store") }}" data-answer-url="{{ route("passkey_confirmations::store") }}">
+        {{ ui.icon("key") }} Utiliser une clé d'accès
+    </button>
+    <p class="text-pretty text-bad" role="alert" data-passkey-message hidden></p>
+    <p class="text-pretty text-ink-2" data-passkey-origin="{{ origin }}" hidden>Les clés d'accès marchent seulement sur <a href="{{ origin }}" class="link">{{ origin }}</a>.</p>
+</div>
+{{ vite("resources/js/passkeys.js") }}
+{% endif %}
+
+{% if questions %}
+{% if has_passkeys %}
+<div class="flex items-center gap-3 text-xs text-ink-3">
+    <span class="h-px flex-1 bg-line"></span> {{ "clé perdue ?" if questions.code == "recovery" else "ou" }} <span class="h-px flex-1 bg-line"></span>
+</div>
+{% endif %}
+<form method="POST" action="{{ route("confirmations::store") }}" class="flex flex-col gap-5">
+    {{ ui.form_fields() }}
+    {% if questions.asks_password %}
+    {{ ui.field("password", "Mot de passe", type="password", attrs={"autocomplete": "current-password", "required": true, "autofocus": not has_passkeys}) }}
+    {% endif %}
+    {% if questions.code == "application" %}
+    {{ ui.field("code", "Code de l'application", mono=true, hint="Ou un de tes codes de secours.", attrs={"autocomplete": "one-time-code", "autocapitalize": "off", "spellcheck": "false", "required": true}) }}
+    {% elif questions.code == "recovery" %}
+    {{ ui.field("code", "Code de secours", mono=true, attrs={"autocomplete": "off", "autocapitalize": "off", "spellcheck": "false", "required": true}) }}
+    {% endif %}
+    <button type="submit" class="btn h-11{{ " btn-primary" if not has_passkeys }}">Continuer</button>
+</form>
+{% elif not has_passkeys %}
+<p class="text-pretty">Ton compte s'ouvre seulement avec {{ provider or "un autre service" }}. Déconnecte-toi, reconnecte-toi avec, puis recommence.</p>
+{% endif %}
+
+<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    {% if not is_required_to_enter %}<a href="{{ route("servers::index") }}" class="link">Annuler</a>{% endif %}
+    <form method="POST" action="{{ route("sessions::destroy") }}">
+        {{ ui.form_fields() }}
+        <button type="submit" class="link cursor-pointer">Se déconnecter</button>
+    </form>
+</div>
+{% endblock %}

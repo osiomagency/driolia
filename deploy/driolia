@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# The `driolia` command of a server where the panel is installed.
+set -Eeuo pipefail
+
+# shellcheck source=deploy/common.sh
+. /opt/driolia/source/deploy/common.sh
+
+usage() {
+    cat <<'TEXT'
+Usage : sudo driolia <commande>
+
+  update                     Installer la dernière version du panel
+  status                     Voir si le panel et la collecte tournent
+  restart                    Redémarrer le panel et la collecte
+  logs                       Suivre les journaux (Ctrl+C pour quitter)
+  backup                     Sauvegarder la base
+  restore <fichier>          Revenir à une sauvegarde
+
+  panel:user <adresse>       Créer un administrateur, ou changer un mot de passe
+  panel:access --reset       Oublier des règles de connexion qui bloquent tout le monde
+  list                       Voir les autres commandes du panel
+TEXT
+}
+
+case ${1:-help} in
+    help | -h | --help)
+        usage
+        exit
+        ;;
+esac
+
+require_root
+is_installed || die "Le panel n'est pas installé sur ce serveur."
+
+case $1 in
+    update)
+        exec bash "$SOURCE/update.sh" "${@:2}"
+        ;;
+    status)
+        systemctl --no-pager --lines=0 status "${SERVICES[@]}" || true
+        say "Version : $(installed_version)"
+        ;;
+    restart)
+        systemctl restart "${SERVICES[@]}"
+        is_healthy || die "Le panel ne répond pas." "Regarde les journaux : sudo driolia logs"
+        say "Le panel et la collecte tournent."
+        ;;
+    logs)
+        exec journalctl --unit=driolia.service --unit=driolia-schedule.service --lines=100 --follow
+        ;;
+    backup)
+        require_local_database
+        take_lock
+        back_up driolia
+        say "Base sauvegardée : $BACKUP"
+        say "Garde aussi $ENV_FILE ailleurs : sans sa clé APP_KEY, les accès aux serveurs ne se relisent pas."
+        ;;
+    restore)
+        [[ -n ${2:-} && -f $2 ]] || die "Donne le fichier à rétablir." "Les sauvegardes sont dans $BACKUPS."
+        require_local_database
+        take_lock
+        back_up avant-restauration
+        say "Base actuelle mise de côté : $BACKUP"
+        systemctl stop "${SERVICES[@]}"
+        restore "$2" || {
+            systemctl start "${SERVICES[@]}"
+            die "La sauvegarde n'a pas pu être relue : la base n'a pas changé."
+        }
+        # An older backup lacks the tables that came since.
+        as_panel "$CURRENT" migrate --force
+        systemctl start "${SERVICES[@]}"
+        is_healthy || die "Le panel ne répond pas." "Regarde les journaux : sudo driolia logs"
+        say "Base rétablie depuis $2."
+        ;;
+    *)
+        as_panel "$CURRENT" "$@"
+        ;;
+esac

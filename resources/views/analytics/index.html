@@ -1,0 +1,74 @@
+{% extends "layouts.app" %}
+{% set title = "Analyses" %}
+
+{% block content %}
+{{ ui.page_header("Analyses", "Compare une même métrique sur tous tes serveurs.") }}
+
+<section class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <form method="GET" class="w-full sm:w-72">
+            <input type="hidden" name="range" value="{{ range }}">
+            <label for="metric" class="sr-only">Métrique</label>
+            <select id="metric" name="metric" class="input font-medium" data-submit-on-change>
+                {% for group in choices %}
+                <optgroup label="{{ group.label }}">
+                    {% for option in group.options %}<option value="{{ option[0] }}"{{ " selected" if option[0] == metric.key }}>{{ option[1] }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+        </form>
+        {{ ui.range_switch(range, route("analytics::index", metric=metric.key)) }}
+    </div>
+
+    {% if not rows %}
+    {{ ui.empty_state("chart", "Aucun serveur n'a enregistré cette métrique sur cette période.") }}
+    {% else %}
+    {% set chart_title = metric.label ~ (", les " ~ chart.lines|length ~ " plus élevés" if rows|length > chart.lines|length else "") %}
+    {# The ranking below carries the colors and the figures: the legend of the chart would repeat it. #}
+    {{ ui.chart(chart_title, chart, range, height="h-64 sm:h-88", attrs={"class": "[&>table]:hidden"}) }}
+    {% endif %}
+</section>
+
+{% if rows %}
+{% set fills = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-chart-6"] %}
+{% set highest_average = rows[0].summary.average %}
+<section class="flex flex-col gap-3">
+    {{ ui.section_header("Classement", "De la moyenne la plus élevée à la plus basse, sur " ~ range|label("range") ~ ".") }}
+    <div class="panel overflow-x-auto">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">Serveur</th>
+                    {% for column in ["Actuel", "Moyenne", "Minimum", "Maximum", "Disponibilité"] %}<th scope="col" class="text-right">{{ column }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="whitespace-nowrap">
+                        <span class="flex items-center gap-3">
+                            <span class="h-1 w-3.5 shrink-0 rounded-full {{ fills[loop.index0] if loop.index0 < chart.lines|length }}"></span>
+                            <a href="{{ route("servers::show", row.server_id, tab="metrics", range=range) }}" class="font-medium hover:text-accent">{{ row.label }}</a>
+                        </span>
+                    </td>
+                    {% for figure in ["last", "average", "lowest", "highest"] %}
+                    <td class="text-right whitespace-nowrap tabular-nums {{ "font-medium" if figure == "average" else "text-ink-2" }}">
+                        {% if figure == "average" and highest_average > 0 %}
+                        <span class="flex items-center justify-end gap-3">
+                            <span class="hidden h-1 w-24 overflow-hidden rounded-full bg-sunken md:block" aria-hidden="true"><span class="block h-full rounded-full bg-accent" style="width: {{ [0, (row.summary.average / highest_average * 100)|round|int]|max }}%"></span></span>
+                            <span class="min-w-14">{{ row.summary.average|unit(metric.unit) }}</span>
+                        </span>
+                        {% else %}
+                        {{ row.summary[figure]|unit(metric.unit) }}
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="text-right whitespace-nowrap tabular-nums {{ "font-medium text-bad" if row.availability is not none and row.availability < 0.99 else "text-ink-2" }}">{{ ui.availability(row.availability) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

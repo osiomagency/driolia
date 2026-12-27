@@ -1,0 +1,18 @@
+deny any any 0.0.0.0/0 any 198.51.100.0/24 in
+allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in comment=5353482c207574696c6973c3a920706172206c652070616e656c
+limit tcp 2222 0.0.0.0/0 any 0.0.0.0/0 in
+allow tcp 80,443 0.0.0.0/0 any 0.0.0.0/0 in
+allow any 8080 0.0.0.0/0 any 0.0.0.0/0 in
+allow udp 60000:61000 0.0.0.0/0 any 0.0.0.0/0 in
+allow tcp 9000 0.0.0.0/0 any 0.0.0.0/0 in_enp0s2
+route:allow tcp 80 172.17.0.2 any 0.0.0.0/0 in_enp0s2!out_docker0
+allow any 53 0.0.0.0/0 any 0.0.0.0/0 out
+reject tcp 25 0.0.0.0/0 any 0.0.0.0/0 in
+allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 OpenSSH - in
+allow tcp 80,443 0.0.0.0/0 any 0.0.0.0/0 Nginx%20Full - in
+allow any any 0.0.0.0/0 any 10.0.0.0/8 in
+allow esp any 0.0.0.0/0 any 192.0.2.1 in
+deny tcp 80 0.0.0.0/0 any 192.0.2.9 in
+allow_log tcp 8443 0.0.0.0/0 any 0.0.0.0/0 in
+allow tcp 7000 10.0.2.15 any 0.0.0.0/0 in
+allow udp 124 0.0.0.0/0 123 192.0.2.5 in

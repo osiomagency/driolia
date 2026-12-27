@@ -1,0 +1,96 @@
+{# The settings of a server connected by an agent, inside those of `settings.html`. Same variables, with row and explanation (classes). #}
+{% set is_full = server.connection == "agent" %}
+{% set other = "metrics_agent" if is_full else "agent" %}
+<section class="{{ row }}">
+    <div>
+        <h2 class="section-title">Agent</h2>
+        <p class="{{ explanation }}">
+            {% if is_full %}
+            Il tourne en root et exécute ce que le panel lui demande : qui contrôle ce panel contrôle ce serveur.
+            {% else %}
+            Il tourne sous un compte sans privilège et refuse toute commande : c'est le serveur qui l'impose, pas le panel.
+            Les métriques personnalisées ne sont pas relevées.
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-5">
+        <dl class="panel flex flex-col gap-3 p-5 sm:p-6">
+            {% for term, value in [
+                ["Accès", "Complet" if is_full else "Métriques seulement"],
+                ["Version", agent.version or "inconnue"],
+                ["Dernier contact", agent.contacted_at|ago if agent.contacted_at else "jamais"],
+                ["Clé", "active" if agent.has_key else "révoquée ou pas encore créée"],
+            ] %}
+            <div class="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
+                <dt class="text-ink-3">{{ term }}</dt>
+                <dd class="break-words tabular-nums">{{ value }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+
+        {% if agent.has_key and agent.is_silent and agent.contacted_at %}
+        {% call ui.alert("warn") %}L'agent ne donne plus de nouvelles. Regarde son journal sur le serveur : <code class="inline-code">journalctl -u driolia-agent</code>{% endcall %}
+        {% endif %}
+        {% if agent.is_outdated %}
+        {% call ui.alert("warn") %}Cet agent est en version {{ agent.version }}, la version {{ agent.latest_version }} est disponible. Recrée la commande et relance-la sur le serveur.{% endcall %}
+        {% endif %}
+
+        {% if agent.install %}
+        {% include "servers.partials.agent-install" %}
+        {% endif %}
+
+        <div class="flex flex-wrap gap-2">
+            <form method="POST" action="{{ route("server_agents::store", server.id) }}">
+                {{ ui.form_fields() }}
+                <button type="submit" name="connection" value="{{ server.connection }}" class="btn">{{ ui.icon("refresh") }} {{ "Mettre à jour l'agent" if agent.is_outdated else "Renouveler la clé" }}</button>
+            </form>
+            <form method="POST" action="{{ route("server_agents::store", server.id) }}">
+                {{ ui.form_fields() }}
+                <button type="submit" name="connection" value="{{ other }}" class="btn">{{ "Limiter aux métriques" if is_full else "Donner un accès complet" }}</button>
+            </form>
+            {% if agent.has_key %}
+            <form method="POST" action="{{ route("server_agents::destroy", server.id) }}" data-confirm="Révoquer la clé de l'agent de {{ server.name }} ? Le panel ne recevra plus rien de ce serveur.">
+                {{ ui.form_fields("DELETE") }}
+                <button type="submit" class="btn btn-danger">Révoquer la clé</button>
+            </form>
+            {% endif %}
+        </div>
+        <p class="max-w-prose text-xs text-pretty text-ink-3">
+            Renouveler la clé, mettre à jour l'agent ou changer son accès se fait en relançant la commande d'installation sur le serveur. Rien ne change avant.
+            L'agent ne se met jamais à jour tout seul : le panel ne peut pas remplacer un programme sur ton serveur sans toi.
+        </p>
+    </div>
+</section>
+
+<section class="{{ row }}">
+    <div>
+        <h2 class="section-title">Désinstaller l'agent</h2>
+        <p class="{{ explanation }}">À lancer en root sur le serveur. Elle retire le service, ses fichiers et son compte.</p>
+    </div>
+    {{ ui.command_block("uninstall-command", agent.uninstall_command, attrs={"class": "min-w-0"}) }}
+</section>
+
+<section class="{{ row }}">
+    <div>
+        <h2 class="section-title">Passer en SSH</h2>
+        <p class="{{ explanation }}">
+            Le panel se connectera lui-même au serveur, qui garde son historique. La clé de l'agent est révoquée aussitôt.
+            Autorise d'abord la clé du panel avec cette commande, lancée avec le compte SSH choisi.
+        </p>
+    </div>
+    <div class="flex min-w-0 flex-col gap-5">
+        {{ ui.command_block("manual-command", steps.manual_command) }}
+        <form method="POST" action="{{ route("server_connections::update", server.id) }}" class="panel flex min-w-0 flex-col gap-5 p-5 sm:p-6">
+            {{ ui.form_fields("PUT") }}
+            <div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                {{ ui.field("host", "Adresse IP ou nom de domaine", value=server.host, mono=true, attrs={"placeholder": "203.0.113.10", "maxlength": 253, "autocomplete": "off", "spellcheck": "false", "required": true}) }}
+                {{ ui.field("port", "Port SSH", type="number", value=server.port, mono=true, attrs={"min": 1, "max": 65535, "required": true}) }}
+            </div>
+            {{ ui.field("username", "Utilisateur SSH", value=server.username, mono=true, attrs={"maxlength": 32, "autocomplete": "off", "spellcheck": "false", "required": true}) }}
+            <div>
+                <button type="submit" class="btn">Passer en SSH</button>
+            </div>
+        </form>
+    </div>
+</section>

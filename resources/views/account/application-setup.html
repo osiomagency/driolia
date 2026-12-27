@@ -1,0 +1,17 @@
+{# The QR code and the first code of an application. Needs `two_factor_setup`. #}
+{% import "components" as ui %}
+<form method="POST" action="{{ route("two_factor::update") }}" class="@container flex flex-col gap-5">
+    {{ ui.form_fields("PUT") }}
+    <div class="grid items-start gap-5 @md:grid-cols-[11rem_minmax(0,1fr)]">
+        {# White in both themes: the camera needs the contrast. #}
+        <div class="size-44 rounded-control border border-line bg-white p-2 [&_svg]:size-full" role="img" aria-label="QR code à scanner">{{ two_factor_setup.qr_code|safe }}</div>
+        <div class="flex min-w-0 flex-col gap-5">
+            <div>
+                <p class="text-pretty">Scanne ce code avec une application comme Google Authenticator, 1Password ou Bitwarden, puis recopie les six chiffres qu'elle affiche.</p>
+                <p class="mt-2 text-xs text-ink-3">Impossible de scanner ? Entre cette clé : <code class="inline-code break-all">{{ two_factor_setup.key }}</code></p>
+            </div>
+            {{ ui.field("code", "Code à six chiffres", mono=true, attrs={"autocomplete": "one-time-code", "inputmode": "numeric", "spellcheck": "false", "required": true, "autofocus": true}) }}
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary self-end">Activer</button>
+</form>

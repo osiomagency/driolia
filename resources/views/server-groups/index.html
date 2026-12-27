@@ -1,0 +1,34 @@
+{# Variables: groups, a list of {id, name, servers (names)}. #}
+{% extends "layouts.app" %}
+{% set title = "Groupes" %}
+
+{% block content %}
+{% call ui.page_header("Groupes", "Range tes serveurs par projet, par client ou par rôle. Un serveur va dans un seul groupe.") %}
+{% if groups and can.manage_groups %}<a href="{{ route("server_groups::create") }}" class="btn btn-primary">{{ ui.icon("plus") }} Créer un groupe</a>{% endif %}
+{% endcall %}
+
+{% if not groups %}
+{% call ui.empty_state("folder", "Aucun groupe", "Les groupes rangent la barre latérale et la vue d'ensemble, et se cochent d'un clic dans la commande groupée.") %}
+{% if can.manage_groups %}<a href="{{ route("server_groups::create") }}" class="btn btn-primary">{{ ui.icon("plus") }} Créer un groupe</a>{% endif %}
+{% endcall %}
+{% else %}
+{% set columns = "md:grid-cols-[14rem_minmax(0,1fr)_7rem_1rem]" %}
+<div class="panel overflow-hidden">
+    <div class="hidden gap-x-4 border-b border-line px-5 py-2 text-xs font-medium text-ink-3 md:grid {{ columns }}" aria-hidden="true">
+        <span>Groupe</span>
+        <span>Serveurs</span>
+        <span class="text-right">Nombre</span>
+    </div>
+    <ul class="divide-y divide-line">
+        {% for group in groups %}
+        <li class="group relative grid items-center gap-x-4 gap-y-0.5 px-5 py-3 transition-colors hover:bg-sunken/60 {{ columns }}">
+            <a href="{{ route("server_groups::edit", group.id) }}" class="min-w-0 truncate font-medium after:absolute after:inset-0">{{ group.name }}</a>
+            <span class="truncate text-ink-2">{{ group.servers|join(", ") or "Aucun serveur" }}</span>
+            <span class="text-xs text-ink-3 tabular-nums md:text-right">{{ group.servers|length }} serveur{{ "s" if group.servers|length > 1 }}</span>
+            {{ ui.icon("chevron-right", attrs={"class": "text-ink-3 transition-transform group-hover:translate-x-0.5 max-md:hidden"}) }}
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}

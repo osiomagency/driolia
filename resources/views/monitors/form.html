@@ -1,0 +1,36 @@
+{% extends "layouts.app" %}
+{% set title = monitor.name if monitor.id else "Ajouter une sonde" %}
+
+{% block content %}
+{# An unticked checkbox is not submitted: once the form came back, its absence means "no". #}
+{% set is_enabled = old("is_enabled") if old("type") else monitor.is_enabled %}
+{{ ui.page_header("Modifier " ~ monitor.name if monitor.id else "Ajouter une sonde") }}
+
+<form method="POST" action="{{ route("monitors::update", monitor.id) if monitor.id else route("monitors::store") }}" class="panel max-w-2xl divide-y divide-line overflow-hidden">
+    {{ ui.form_fields("PUT" if monitor.id else "POST") }}
+
+    <div class="flex flex-col gap-5 p-6">
+        {{ ui.field("name", "Nom", value=monitor.name, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Site principal", "required": true}) }}
+        <div class="grid gap-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
+            {{ ui.select("type", "Ce que la sonde vérifie", options=types, value=monitor.kind, attrs={"data-toggles": "[data-http-only]", "data-toggles-when": "http"}) }}
+            {{ ui.field("target", "Adresse", value=monitor.target, mono=true, hint="https://exemple.fr pour un site, db.exemple.fr:5432 pour un port.", attrs={"maxlength": 2048, "autocomplete": "off", "spellcheck": "false", "required": true}) }}
+        </div>
+    </div>
+    <div class="grid gap-5 p-6 sm:grid-cols-[13rem_minmax(0,1fr)]" data-http-only>
+        {{ ui.field("expected_status", "Code HTTP attendu", type="number", value=monitor.expected_status, hint="Vide : n'importe quelle réponse 2xx.", attrs={"min": 100, "max": 599}) }}
+        {{ ui.field("expected_text", "Texte attendu dans la page", value=monitor.expected_text, hint="Vide : le contenu n'est pas vérifié.", attrs={"maxlength": 255, "autocomplete": "off"}) }}
+    </div>
+    <div class="p-6">
+        {{ ui.select("server_id", "Serveur", options=servers, value=monitor.server_id, empty="Aucun" if sees_every_server else "Choisis un serveur", hint="Les alertes de la sonde se taisent pendant les maintenances de ce serveur.", attrs={"required": not sees_every_server}) }}
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-rail px-6 py-4">
+        <label class="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" name="is_enabled" value="1" class="checkbox"{{ " checked" if is_enabled }}> Vérifier chaque minute
+        </label>
+        <div class="flex flex-row-reverse gap-2">
+            <button type="submit" class="btn btn-primary">{{ "Enregistrer" if monitor.id else "Ajouter" }}</button>
+            <a href="{{ route("monitors::show", monitor.id) if monitor.id else route("monitors::index") }}" class="btn btn-ghost">Annuler</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

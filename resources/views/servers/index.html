@@ -1,0 +1,180 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+{% if not servers and not can.manage_servers %}
+{{ ui.page_header("Vue d'ensemble") }}
+{{ ui.empty_state("server", "Aucun serveur", "Un administrateur doit d'abord en connecter un." if sees_every_server else "Les groupes de ton rôle ne contiennent aucun serveur.") }}
+{% elif not servers %}
+{{ ui.page_header("Vue d'ensemble") }}
+
+{# The first thing a new panel shows. #}
+<section aria-labelledby="first-server">
+    <div class="mesh h-44 rounded-panel sm:h-60" aria-hidden="true"></div>
+    <div class="relative mx-3 -mt-28 rounded-panel border border-line bg-surface shadow-raised sm:mx-10 sm:-mt-36">
+        <div class="flex flex-col items-start gap-6 p-6 sm:p-10">
+            <div class="max-w-prose">
+                <h2 id="first-server" class="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">Connecte ton premier serveur</h2>
+                <p class="mt-2 text-base text-pretty text-ink-2">Une fois connecté, il apparaît ici avec ses métriques, ses services, ses conteneurs et un terminal.</p>
+            </div>
+            <a href="{{ route("servers::create") }}" class="btn btn-primary h-10 px-4">Ajouter un serveur {{ ui.icon("arrow-right") }}</a>
+        </div>
+        <ol class="grid border-t border-line max-md:divide-y max-md:divide-line md:grid-cols-3 md:divide-x md:divide-line">
+            {% for title, text in [
+                ["Donne-lui un nom et une connexion", "En SSH, ou par un agent qui appelle le panel sans port à ouvrir."],
+                ["Lance sur le serveur la commande affichée", "Elle autorise la clé du panel ou installe l'agent, sans mot de passe à saisir ici."],
+                ["Vérifie la connexion", "Le panel relève les premières métriques."],
+            ] %}
+            <li class="flex gap-3 px-6 py-5 sm:px-10 md:flex-col md:px-6 md:py-6 md:first:pl-10 md:last:pr-10">
+                <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent tabular-nums">{{ loop.index }}</span>
+                <div>
+                    <h3 class="font-medium">{{ title }}</h3>
+                    <p class="mt-1 text-pretty text-ink-2">{{ text }}</p>
+                </div>
+            </li>
+            {% endfor %}
+        </ol>
+    </div>
+</section>
+{% else %}
+{% call ui.page_header("Vue d'ensemble") %}
+{% if can.manage_servers %}<a href="{{ route("servers::create") }}" class="btn btn-primary">{{ ui.icon("plus") }} Ajouter un serveur</a>{% endif %}
+{% endcall %}
+
+<div id="fleet-status" class="flex flex-col gap-10"
+     hx-get="{{ route("servers::index") }}" hx-select="#fleet-status" hx-swap="outerHTML"
+     hx-trigger="every 30s">
+    <section class="grid gap-x-12 gap-y-8 border-t border-line pt-6 lg:grid-cols-[minmax(0,1fr)_17rem]" aria-label="État du parc">
+        {% set line = load.chart.lines|first if load.chart.lines else none %}
+        <div class="flex min-w-0 flex-col gap-5">
+            <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                <div>
+                    <h2 class="font-medium text-ink-2">Processeur</h2>
+                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2.5">
+                        <span class="text-4xl font-medium tracking-[-0.03em] tabular-nums">{% if summary.online %}{{ summary.cpu_percent }} %{% else %}—{% endif %}</span>
+                        <span class="text-ink-3">{{ summary.cores }} cœurs au total</span>
+                    </p>
+                </div>
+                {% if line %}
+                <dl class="flex gap-x-6 text-xs tabular-nums">
+                    {% for label, value in [["Moyenne", line.summary.average], ["Maximum", line.summary.highest]] %}
+                    <div class="flex gap-1.5">
+                        <dt class="text-ink-3">{{ label }}</dt>
+                        <dd class="font-medium">{{ value|unit("percent") }}</dd>
+                    </div>
+                    {% endfor %}
+                </dl>
+                {% endif %}
+            </header>
+
+            {% if line %}
+            <div class="mt-auto flex flex-col gap-2">
+                <div class="relative h-48 sm:h-60" data-chart="{{ load.chart.data }}">
+                    <svg class="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Processeur du parc, sur {{ load.range|label("range") }}">
+                        <path d="M0 0H100M0 50H100" class="stroke-line" vector-effect="non-scaling-stroke" />
+                        <path d="M0 100H100" class="stroke-line-strong" vector-effect="non-scaling-stroke" />
+                        <path d="{{ line.area }}" fill="url(#area-fade)" />
+                        <path d="{{ line.path }}" class="fill-none stroke-chart-1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                    </svg>
+                    {% for value, position in [[load.chart.ceiling, "top-1"], [load.chart.ceiling / 2, "top-1/2 mt-1"]] %}
+                    <span class="pointer-events-none absolute left-0 text-[0.6875rem] text-ink-3 tabular-nums {{ position }}">{{ value|unit("percent") }}</span>
+                    {% endfor %}
+                    <div class="pointer-events-none absolute inset-y-0 hidden w-px bg-line-strong" data-chart-cursor></div>
+                    <div class="pointer-events-none absolute -top-2 z-10 hidden rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap text-ink tabular-nums shadow-raised" data-chart-tip></div>
+                </div>
+                <div class="flex justify-between text-xs text-ink-3">
+                    <span>Il y a {{ load.range|label("range") }}</span>
+                    <span>Maintenant</span>
+                </div>
+            </div>
+            {% else %}
+            <p class="flex h-48 items-center justify-center border-y border-line text-center text-xs text-ink-3 sm:h-60">La courbe se remplit minute après minute.</p>
+            {% endif %}
+        </div>
+
+        <div class="flex flex-col divide-y divide-line max-lg:border-t max-lg:border-line">
+            <div class="flex flex-col gap-2 py-4 lg:flex-1 lg:pt-0">
+                <div class="flex items-baseline justify-between gap-4">
+                    <h2 class="font-medium text-ink-2">Serveurs en ligne</h2>
+                    <p class="figure">{{ summary.online }}<span class="text-ink-3"> sur {{ servers|length }}</span></p>
+                </div>
+                <div class="flex h-1 gap-0.5" aria-hidden="true">
+                    {% for color, count in [["bg-ok-fill", summary.online], ["bg-bad-fill", summary.offline], ["bg-line-strong", summary.pending]] if count > 0 %}
+                    <span class="rounded-full {{ color }}" style="flex: {{ count }}"></span>
+                    {% endfor %}
+                </div>
+                <p class="text-xs text-ink-3">{% if summary.offline or summary.pending %}{{ summary.offline }} hors ligne, {{ summary.pending }} en attente{% else %}Tous répondent{% endif %}</p>
+            </div>
+
+            {% for label, percent, detail in [
+                ["Mémoire", summary.memory_percent, summary.memory_used|bytes ~ " sur " ~ summary.memory_total|bytes],
+                ["Disque", summary.disk_percent, summary.disk_used|bytes ~ " sur " ~ summary.disk_total|bytes],
+            ] %}
+            <div class="flex flex-col gap-2 py-4 last:pb-0 lg:flex-1 lg:pt-5">
+                <div class="flex items-baseline justify-between gap-4">
+                    <h2 class="font-medium text-ink-2">{{ label }}</h2>
+                    <p class="figure">{{ percent }} %</p>
+                </div>
+                <div class="h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                    <div class="h-full rounded-full bg-accent" style="width: {{ percent }}%"></div>
+                </div>
+                <p class="text-xs text-ink-3 tabular-nums">{{ detail }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if problems %}
+    <section class="flex flex-col gap-3">
+        {% call ui.section_header("À surveiller") %}
+        <a href="{{ route("problems::index") }}" class="link">Tous les problèmes</a>
+        {% endcall %}
+        {{ ui.problem_list(problems) }}
+    </section>
+    {% endif %}
+</div>
+
+<section class="mt-2 flex flex-col gap-3">
+    {% call ui.section_header("Serveurs") %}
+    {% if can.manage_groups %}<a href="{{ route("server_groups::index") }}" class="link">{{ "Gérer les groupes" if server_groups|length > 1 else "Créer des groupes" }}</a>{% endif %}
+    {% endcall %}
+    <ul class="panel overflow-hidden lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:gap-x-8">
+        <li class="hidden bg-rail text-xs font-medium text-ink-3 lg:col-span-full lg:grid lg:grid-cols-subgrid lg:px-5 lg:py-2.5" aria-hidden="true">
+            <span>Nom</span>
+            <span>Processeur, sur 1 h</span>
+            <span>Mémoire</span>
+            <span>Disque</span>
+            <span class="text-right">Allumé depuis</span>
+            <span class="w-4"></span>
+        </li>
+        {% for id, name in server_groups %}
+        {% set members = servers|selectattr("server_group_id", "eq", id)|list %}
+        {% if members and server_groups|length > 1 %}
+        <li class="flex items-baseline gap-2 border-t border-line bg-sunken/50 px-5 py-2 max-lg:first-of-type:border-t-0 lg:col-span-full">
+            <h3 class="min-w-0 truncate font-medium">{{ name }}</h3>
+            <span class="text-xs text-ink-3 tabular-nums">{{ members|length }} serveur{{ "s" if members|length > 1 }}</span>
+        </li>
+        {% endif %}
+        {% for server in members %}
+        {% include "servers.partials.row" %}
+        {% endfor %}
+        {% endfor %}
+    </ul>
+</section>
+
+{% if recent_commands %}
+<section class="mt-2 flex flex-col gap-3">
+    {{ ui.section_header("Activité récente") }}
+    <ul class="divide-y divide-line border-y border-line">
+        {% for log in recent_commands %}
+        <li class="relative flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 transition-colors hover:bg-sunken/60 sm:px-5">
+            <a href="{{ route("servers::show", log.server_id, tab="history") }}" class="w-36 truncate font-medium after:absolute after:inset-0">{{ log.server_name }}</a>
+            <code class="min-w-0 flex-1 basis-48 truncate font-mono text-xs text-ink-2 max-sm:order-last max-sm:basis-full">{{ log.command }}</code>
+            <span class="max-sm:ml-auto">{{ ui.command_result(log) }}</span>
+            <time class="text-xs text-ink-3 tabular-nums sm:w-24 sm:text-right" datetime="{{ log.created_at }}">{{ log.created_at|ago }}</time>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

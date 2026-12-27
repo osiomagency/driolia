@@ -1,0 +1,13 @@
+{% extends "layouts.guest" %}
+{% set title = "Premier compte" %}
+{% set heading = "Ce panel attend son propriétaire" %}
+{% set subtitle = "Il est ouvert ailleurs que sur sa propre machine : son premier compte se crée depuis cette machine, pour que personne ne le prenne avant toi." %}
+
+{% block form %}
+<div class="flex flex-col gap-3">
+    <p class="text-pretty text-ink-2">Lance cette commande sur la machine du panel, avec ton adresse, puis connecte-toi ici.</p>
+    {{ ui.command_block("claim-command", "panel:user toi@exemple.fr"|panel_command) }}
+    <p class="text-pretty text-xs text-ink-3">Sur la machine elle-même, le panel s'ouvre aussi à l'adresse locale, sans commande.</p>
+</div>
+<a href="{{ route("sessions::create") }}" class="btn btn-primary h-11">J'ai créé mon compte</a>
+{% endblock %}

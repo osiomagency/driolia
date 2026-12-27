@@ -1,0 +1,214 @@
+@import 'swagger-ui-dist/swagger-ui.css';
+
+/*
+ * Swagger UI in the colors of the panel, which already carry their light and dark value (see app.css).
+ * The id outweighs its own rules, those of its dark theme included.
+ */
+#api-docs .swagger-ui {
+    background: none;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+
+    .wrapper {
+        max-width: none;
+        padding: 0;
+    }
+
+    :is(p, h1, h2, h3, h4, h5, label, table, th, td, li, input, select, button, .markdown, .opblock-tag, .opblock-summary-description, .tab li, .parameter__name, .response-col_status, .response-col_links, .dialog-ux *):not(code, code *, pre, pre *, svg, svg *) {
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+    }
+
+    :is(.parameter__type, .parameter__in, .opblock-summary-path, .opblock-summary-path *, .prop-type, .prop-format, code, pre, .microlight, textarea) {
+        font-family: var(--font-mono);
+    }
+
+    :is(.parameter__type, .parameter__in, .opblock-tag small, .opblock-summary-description, .response-control-media-type__accept-message, .renderedMarkdown p) {
+        color: var(--color-ink-2);
+    }
+
+    .parameter__name.required::after,
+    .parameter__name.required span {
+        color: var(--color-bad);
+    }
+
+    /* The page has its own title, and there is a single server. */
+    .info hgroup,
+    .scheme-container .servers-title,
+    .scheme-container .servers,
+    .scheme-container .schemes-server-container {
+        display: none;
+    }
+
+    .info {
+        margin: 0;
+    }
+
+    .info ul {
+        list-style: disc;
+        padding-left: 1.25rem;
+    }
+
+    .scheme-container {
+        background: none;
+        box-shadow: none;
+        margin: 0;
+        padding: 1.25rem 0;
+    }
+
+    .scheme-container .schemes,
+    .scheme-container .auth-wrapper {
+        justify-content: flex-start;
+    }
+
+    .filter-container .operation-filter-input {
+        margin: 0 0 1rem;
+    }
+
+    :is(input[type='text'], input[type='password'], input[type='search'], select, textarea) {
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-line-strong);
+        border-radius: var(--radius-control);
+        box-shadow: none;
+        color: var(--color-ink);
+    }
+
+    :is(input, select, textarea)::placeholder {
+        color: var(--color-ink-3);
+    }
+
+    :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+
+    .opblock-tag {
+        border-bottom: 1px solid var(--color-line);
+        font-size: 1.0625rem;
+        font-weight: 600;
+        padding: 0.75rem 0;
+    }
+
+    .opblock {
+        background: var(--color-surface);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-panel);
+        box-shadow: none;
+        margin: 0 0 0.5rem;
+        overflow: hidden;
+    }
+
+    .opblock .opblock-summary {
+        border-color: var(--color-line);
+    }
+
+    .opblock .opblock-summary:hover {
+        background: var(--color-sunken);
+    }
+
+    .opblock .opblock-summary-method {
+        background: var(--color-accent-soft);
+        border-radius: var(--radius-control);
+        color: var(--color-accent);
+        font-size: 0.75rem;
+        min-width: 3.5rem;
+        padding: 0.3rem 0;
+        text-shadow: none;
+    }
+
+    .opblock .opblock-summary-path {
+        flex-shrink: 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        max-width: 60%;
+    }
+
+    .opblock .opblock-section-header {
+        background: var(--color-rail);
+        box-shadow: none;
+    }
+
+    .opblock .tab-header .tab-item.active h4 span::after {
+        background: var(--color-accent);
+    }
+
+    table thead tr :is(td, th) {
+        border-color: var(--color-line);
+    }
+
+    :is(svg, .arrow, .expand-operation svg, .authorization__btn svg) {
+        fill: var(--color-ink-3);
+    }
+
+    .btn {
+        background: var(--color-surface);
+        border: 1px solid var(--color-line-strong);
+        border-radius: var(--radius-control);
+        box-shadow: none;
+        color: var(--color-ink);
+        font-weight: 500;
+    }
+
+    .btn:hover {
+        background: var(--color-sunken);
+    }
+
+    .btn svg,
+    .btn.authorize svg {
+        fill: currentColor;
+    }
+
+    :is(.download-contents, .copy-to-clipboard) {
+        color: white !important;
+    }
+
+    .btn-group .btn {
+        flex: 1;
+    }
+
+    .btn-group .btn:first-child {
+        margin-right: 0.5rem;
+    }
+
+    /* Always dark, like the commands of the panel: Swagger UI colors the code for a dark background. */
+    :is(.highlight-code, .curl-command, .responses-inner) :is(pre, .microlight),
+    .request-url pre {
+        color-scheme: dark;
+        background: var(--color-canvas) !important;
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-control);
+        color: var(--color-ink);
+    }
+
+    .btn:is(.authorize, .execute),
+    .btn:is(.authorize, .execute) span {
+        background: var(--color-accent-fill);
+        border-color: var(--color-accent-fill);
+        color: white;
+    }
+
+    .btn:is(.authorize, .execute):hover,
+    .btn:is(.authorize, .execute):hover span {
+        background: var(--color-accent-fill-hover);
+    }
+
+    .dialog-ux .modal-ux {
+        background: var(--color-surface);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-panel);
+        box-shadow: var(--shadow-float);
+    }
+
+    .dialog-ux :is(.modal-ux-header, .auth-container) {
+        border-color: var(--color-line);
+    }
+
+    section.models {
+        border-color: var(--color-line);
+        border-radius: var(--radius-panel);
+    }
+
+    section.models :is(h4, .model-container) {
+        border-color: var(--color-line);
+    }
+}

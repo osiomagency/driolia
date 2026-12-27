@@ -1,0 +1,96 @@
+{# Variables: role ([id, name], or none for a new one), is_limited, areas (a list of Area, see handlers/roles.rs),
+   groups (a list of [id, name, is_chosen]), user_count, replacements ([id, name] pairs), default_role_id. #}
+{% extends "layouts.app" %}
+{% set title = role[1] if role else "Créer un rôle" %}
+
+{% block content %}
+{# Unticked boxes are not submitted: once the form came back, the ones that did are the only ones ticked. #}
+{% set came_back = old("reach") %}
+{% set ticked = old("permissions", [])|map("string")|list if came_back else [] %}
+{% set chosen = old("groups", [])|map("string")|list if came_back else [] %}
+{% set reach = old("reach", "groups" if is_limited else "all") %}
+{% set choice = "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-control px-2 py-2 transition-colors hover:bg-sunken has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default has-disabled:opacity-60 has-disabled:hover:bg-transparent" %}
+{{ ui.page_header("Modifier " ~ role[1] if role else "Créer un rôle") }}
+
+<div class="flex max-w-3xl flex-col gap-4">
+    <form method="POST" action="{{ route("roles::update", role[0]) if role else route("roles::store") }}" class="panel divide-y divide-line overflow-hidden">
+        {{ ui.form_fields("PUT" if role else "POST") }}
+
+        <div class="flex flex-col gap-5 p-5 sm:p-6">
+            {{ ui.field("name", "Nom", value=role[1] if role else none, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Hébergement client", "required": true}) }}
+            {{ ui.select("reach", "Serveurs", options=([["all", "Tous les serveurs"]] if sees_every_server else []) + [["groups", "Seulement certains groupes"]], value=reach, attrs={"data-toggles": "[data-reach]"}) }}
+
+            <fieldset class="min-w-0" data-reach data-when="groups"{% if error("groups") %} aria-describedby="groups-help"{% endif %}>
+                <legend class="text-sm font-medium">Groupes</legend>
+                {% if groups %}
+                <div class="mt-1.5 grid max-h-60 gap-0.5 overflow-y-auto rounded-control border border-line p-1.5 sm:grid-cols-2">
+                    {% for id, name, is_chosen in groups %}
+                    <label class="{{ choice }}">
+                        <input type="checkbox" name="groups[]" value="{{ id }}" class="checkbox mt-0.5 outline-none"{{ " checked" if (id|string in chosen if came_back else is_chosen) }}>
+                        <span class="min-w-0 truncate" title="{{ name }}">{{ name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <p class="mt-1.5 text-xs text-ink-3">Le reste n'apparaît nulle part : ni les autres serveurs, ni ceux sans groupe, ni les sondes sans serveur.</p>
+                {% else %}
+                <p class="mt-1.5 text-ink-2">Aucun groupe pour l'instant. Crée d'abord un groupe de serveurs.</p>
+                {% endif %}
+                {% if error("groups") %}<p id="groups-help" class="mt-1.5 text-xs text-bad">{{ error("groups") }}</p>{% endif %}
+            </fieldset>
+        </div>
+
+        <div class="flex flex-col gap-6 p-5 sm:p-6">
+            <div>
+                <h2 class="section-title">Permissions</h2>
+                <p class="mt-1 text-pretty text-ink-2">Voir l'état des serveurs, leurs métriques et leurs problèmes est toujours permis.</p>
+                {% if error("permissions") %}<p class="mt-1.5 text-xs text-bad" role="alert">{{ error("permissions") }}</p>{% endif %}
+            </div>
+
+            {% for area in areas %}
+            <fieldset class="min-w-0" data-tick-group{% if area.is_panel_wide %} data-reach data-when="all"{% endif %}>
+                <legend class="float-left font-medium">{{ area.name }}</legend>
+                <div class="flex justify-end">
+                    <button type="button" class="btn btn-ghost btn-small" data-tick-all aria-label="Tout cocher : {{ area.name }}">Tout cocher</button>
+                </div>
+                <div class="mt-1 grid gap-0.5 rounded-control border border-line p-1.5 sm:grid-cols-2">
+                    {% for permission in area.permissions %}
+                    {% set is_ticked = permission.name in ticked if came_back else permission.is_ticked %}
+                    <label class="{{ choice }}">
+                        <input type="checkbox" name="permissions[]" value="{{ permission.name }}" class="checkbox mt-0.5 outline-none"{{ " checked" if is_ticked and permission.is_offered }}{{ " disabled" if not permission.is_offered }}>
+                        <span class="min-w-0">
+                            <span class="block font-medium">{{ permission.label }}</span>
+                            <span class="mt-0.5 block text-xs/relaxed text-pretty text-ink-3">{{ permission.description }}</span>
+                            {% if permission.gives_full_control %}
+                            <span class="mt-1 flex items-start gap-1.5 text-xs text-warn">{{ ui.icon("alert", attrs={"class": "size-3.5!"}) }} Donne le contrôle complet du serveur.</span>
+                            {% elif not permission.is_offered %}
+                            <span class="mt-1 block text-xs text-ink-3">Ton rôle n'a pas cette permission.</span>
+                            {% endif %}
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            {% endfor %}
+            <p class="text-xs text-ink-3" data-reach data-when="groups">Les permissions du panel (groupes, canaux, comptes, rôles) demandent de voir tous les serveurs.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-rail px-5 py-3 sm:px-6">
+            <p class="text-xs text-ink-3">{% if user_count %}Change aussitôt les droits de {{ user_count }} compte{{ "s" if user_count > 1 }} et de {{ "leurs" if user_count > 1 else "ses" }} jetons d'API.{% endif %}</p>
+            <div class="flex gap-2">
+                <a href="{{ route("roles::index") }}" class="btn btn-ghost">Annuler</a>
+                <button type="submit" class="btn btn-primary">{{ "Enregistrer" if role else "Créer le rôle" }}</button>
+            </div>
+        </div>
+    </form>
+
+    {% if role %}
+    <form method="POST" action="{{ route("roles::destroy", role[0]) }}" class="flex flex-wrap items-end gap-x-4 gap-y-3" data-confirm="Supprimer le rôle « {{ role[1] }} » ?">
+        {{ ui.form_fields("DELETE") }}
+        {% if user_count %}
+        {{ ui.select("replacement", "Rôle de remplacement", options=replacements, value=default_role_id, hint="Pour " ~ ("les " ~ user_count ~ " comptes" if user_count > 1 else "le compte") ~ " qui " ~ ("ont" if user_count > 1 else "a") ~ " ce rôle.") }}
+        {% endif %}
+        <button type="submit" class="btn btn-danger">Supprimer le rôle</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

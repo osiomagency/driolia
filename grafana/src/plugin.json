@@ -1,0 +1,28 @@
+{
+    "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+    "type": "datasource",
+    "name": "Driolia",
+    "id": "driolia-panel-datasource",
+    "metrics": true,
+    "info": {
+        "description": "Les serveurs, les sondes et les problèmes du panel Driolia, avec leur historique.",
+        "author": { "name": "Driolia" },
+        "keywords": ["driolia", "serveurs", "supervision"],
+        "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
+        "links": [],
+        "screenshots": [],
+        "version": "%VERSION%",
+        "updated": "%TODAY%"
+    },
+    "includes": [{ "type": "dashboard", "name": "Driolia, serveurs", "path": "dashboards/serveurs.json" }],
+    "routes": [
+        { "path": "api/v1/me", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/metrics", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/history", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/servers", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/server-groups", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/monitors", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] },
+        { "path": "api/v1/problems", "method": "GET", "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.token }}" }] }
+    ],
+    "dependencies": { "grafanaDependency": ">=12.4.0", "plugins": [] }
+}

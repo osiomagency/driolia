@@ -1,0 +1,47 @@
+{% extends "layouts.guest" %}
+{% set title = "Protège ton compte" %}
+{% set heading = "Protège ton compte" %}
+{% if is_recovered %}
+{% set subtitle = "Tu es entré avec un code de secours. Crée une nouvelle clé d'accès pour continuer." %}
+{% elif accepts_application %}
+{% set subtitle = "Ce panel ouvre des serveurs : un mot de passe ne suffit pas. Ajoute une deuxième protection pour entrer." %}
+{% else %}
+{% set subtitle = "Ce panel ouvre des serveurs : il demande une clé d'accès à tout le monde. Crée la tienne pour entrer." %}
+{% endif %}
+
+{% block form %}
+{% if two_factor_setup and accepts_application %}
+{% include "account.application-setup" %}
+{% elif origin %}
+<form method="POST" class="flex flex-col gap-5" data-passkey-scope data-passkey-register
+      data-challenge-url="{{ route("account_passkey_challenges::store") }}" data-answer-url="{{ route("account_passkeys::store") }}">
+    {{ ui.field("name", "Nom de cette clé d'accès", value=suggested_name, hint="Ton empreinte, ton visage ou le code de ton appareil ouvrira le panel.", attrs={"maxlength": 60, "autocomplete": "off", "required": true}) }}
+    <button type="submit" class="btn btn-primary h-11">{{ ui.icon("key") }} Créer une clé d'accès</button>
+    <p class="text-pretty text-bad" role="alert" data-passkey-message hidden></p>
+    <p class="text-pretty text-ink-2" data-passkey-origin="{{ origin }}" hidden>Les clés d'accès marchent seulement sur <a href="{{ origin }}" class="link">{{ origin }}</a>.</p>
+</form>
+{{ vite("resources/js/passkeys.js") }}
+{% else %}
+{% call ui.alert("warn") %}{% include "account.passkeys-unavailable" %}{% endcall %}
+{% if not accepts_application %}
+<p class="text-pretty text-ink-2">Pour entrer quand même, lance <code class="inline-code">{{ "panel:reset-sign-in"|panel_command }}</code> sur la machine du panel.</p>
+{% endif %}
+{% endif %}
+
+{% if accepts_application and not two_factor_setup %}
+{% if origin %}
+<div class="flex items-center gap-3 text-xs text-ink-3">
+    <span class="h-px flex-1 bg-line"></span> ou <span class="h-px flex-1 bg-line"></span>
+</div>
+{% endif %}
+<form method="POST" action="{{ route("two_factor::store") }}" class="flex flex-col">
+    {{ ui.form_fields() }}
+    <button type="submit" class="btn h-11{{ " btn-primary" if not origin }}">Utiliser une application de codes</button>
+</form>
+{% endif %}
+
+<form method="POST" action="{{ route("sessions::destroy") }}">
+    {{ ui.form_fields() }}
+    <button type="submit" class="link cursor-pointer">Se déconnecter</button>
+</form>
+{% endblock %}

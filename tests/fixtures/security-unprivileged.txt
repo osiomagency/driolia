@@ -1,0 +1,64 @@
+
+@@server
+ root=0
+ id=debian
+ version=13
+ name=Debian GNU/Linux
+ support_end=
+
+@@releases
+ version,codename,series,created,release,eol,eol-lts,eol-elts
+ 13,Trixie,trixie,2023-06-10,2025-08-09,2028-08-09,2030-06-30,2035-06-30
+
+@@roots
+
+@@host_keys
+ 600|root|root|/etc/ssh/ssh_host_rsa_key
+ 600|root|root|/etc/ssh/ssh_host_ecdsa_key
+ 600|root|root|/etc/ssh/ssh_host_ed25519_key
+
+@@files
+ 640|root|shadow|/etc/shadow
+ 640|root|shadow|/etc/shadow-
+ 640|root|shadow|/etc/gshadow
+ 640|root|shadow|/etc/gshadow-
+ 644|root|root|/etc/passwd
+ 644|root|root|/etc/group
+ 440|root|root|/etc/sudoers
+
+@@network
+ interface=enp0s2
+ address=10.0.2.15
+
+@@firewalls
+
+@@ports
+ Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess
+ tcp   LISTEN 0      4096         127.0.0.54:53        0.0.0.0:*          
+ tcp   LISTEN 0      4096            0.0.0.0:5355      0.0.0.0:*          
+ tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*          
+ tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*          
+ tcp   LISTEN 0      511             0.0.0.0:80        0.0.0.0:*          
+ tcp   LISTEN 0      4096               [::]:5355         [::]:*          
+ tcp   LISTEN 0      128                [::]:22           [::]:*          
+ tcp   LISTEN 0      511                [::]:80           [::]:*          
+
+@@guards
+ fail2ban_silent=1
+
+@@updates_apt
+Inst sudo [1.9.16p2-3+deb13u5] (1.9.16p2-3+deb13u9 Debian-Security:13/stable-security [amd64])
+
+@@apt
+ index_age=1028
+ unattended=1
+ periodic=1
+ enabled=
+ timer=enabled
+
+@@reboot
+ apt=1
+ running=6.12.122+deb13-cloud-amd64
+ kernel=6.12.122+deb13-cloud-amd64
+
+@@end

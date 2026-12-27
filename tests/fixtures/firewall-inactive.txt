@@ -1,0 +1,127 @@
+
+=== user
+0
+
+=== connection
+10.0.2.2 49537 10.0.2.15 22
+
+=== sshd
+port 22
+
+=== packages
+apt
+
+=== listeners
+udp UNCONN 0      0      10.0.2.15%enp0s2:68   0.0.0.0:* users:(("systemd-network",pid=386,fd=30))                                   
+udp UNCONN 0      0               0.0.0.0:5355 0.0.0.0:* users:(("systemd-resolve",pid=327,fd=11))                                   
+udp UNCONN 0      0            127.0.0.54:53   0.0.0.0:* users:(("systemd-resolve",pid=327,fd=20))                                   
+udp UNCONN 0      0         127.0.0.53%lo:53   0.0.0.0:* users:(("systemd-resolve",pid=327,fd=18))                                   
+udp UNCONN 0      0                  [::]:5355    [::]:* users:(("systemd-resolve",pid=327,fd=13))                                   
+tcp LISTEN 0      4096      127.0.0.53%lo:53   0.0.0.0:* users:(("systemd-resolve",pid=327,fd=19))                                   
+tcp LISTEN 0      511             0.0.0.0:80   0.0.0.0:* users:(("nginx",pid=540,fd=5),("nginx",pid=539,fd=5),("nginx",pid=538,fd=5))
+tcp LISTEN 0      128             0.0.0.0:22   0.0.0.0:* users:(("sshd",pid=512,fd=6))                                               
+tcp LISTEN 0      4096            0.0.0.0:5355 0.0.0.0:* users:(("systemd-resolve",pid=327,fd=12))                                   
+tcp LISTEN 0      4096         127.0.0.54:53   0.0.0.0:* users:(("systemd-resolve",pid=327,fd=21))                                   
+tcp LISTEN 0      5                     *:8080       *:* users:(("python3",pid=583,fd=3))                                            
+tcp LISTEN 0      511                [::]:80      [::]:* users:(("nginx",pid=540,fd=6),("nginx",pid=539,fd=6),("nginx",pid=538,fd=6))
+tcp LISTEN 0      128                [::]:22      [::]:* users:(("sshd",pid=512,fd=7))                                               
+tcp LISTEN 0      4096               [::]:5355    [::]:* users:(("systemd-resolve",pid=327,fd=14))                                   
+
+=== ufw
+ufw 0.36.2
+Status: inactive
+
+=== ufw-defaults
+IPV6=yes
+DEFAULT_INPUT_POLICY="DROP"
+DEFAULT_OUTPUT_POLICY="ACCEPT"
+
+=== ufw-rules
+
+=== ufw-rules6
+
+=== ufw-files
+
+=== iptables
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-N ufw-after-forward
+-N ufw-after-input
+-N ufw-after-logging-forward
+-N ufw-after-logging-input
+-N ufw-after-logging-output
+-N ufw-after-output
+-N ufw-before-forward
+-N ufw-before-input
+-N ufw-before-logging-forward
+-N ufw-before-logging-input
+-N ufw-before-logging-output
+-N ufw-before-output
+-N ufw-reject-forward
+-N ufw-reject-input
+-N ufw-reject-output
+-N ufw-track-forward
+-N ufw-track-input
+-N ufw-track-output
+-A INPUT -j ufw-before-logging-input
+-A INPUT -j ufw-before-input
+-A INPUT -j ufw-after-input
+-A INPUT -j ufw-after-logging-input
+-A INPUT -j ufw-reject-input
+-A INPUT -j ufw-track-input
+-A FORWARD -j ufw-before-logging-forward
+-A FORWARD -j ufw-before-forward
+-A FORWARD -j ufw-after-forward
+-A FORWARD -j ufw-after-logging-forward
+-A FORWARD -j ufw-reject-forward
+-A FORWARD -j ufw-track-forward
+-A OUTPUT -j ufw-before-logging-output
+-A OUTPUT -j ufw-before-output
+-A OUTPUT -j ufw-after-output
+-A OUTPUT -j ufw-after-logging-output
+-A OUTPUT -j ufw-reject-output
+-A OUTPUT -j ufw-track-output
+
+=== ip6tables
+-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-N ufw6-after-forward
+-N ufw6-after-input
+-N ufw6-after-logging-forward
+-N ufw6-after-logging-input
+-N ufw6-after-logging-output
+-N ufw6-after-output
+-N ufw6-before-forward
+-N ufw6-before-input
+-N ufw6-before-logging-forward
+-N ufw6-before-logging-input
+-N ufw6-before-logging-output
+-N ufw6-before-output
+-N ufw6-reject-forward
+-N ufw6-reject-input
+-N ufw6-reject-output
+-N ufw6-track-forward
+-N ufw6-track-input
+-N ufw6-track-output
+-A INPUT -j ufw6-before-logging-input
+-A INPUT -j ufw6-before-input
+-A INPUT -j ufw6-after-input
+-A INPUT -j ufw6-after-logging-input
+-A INPUT -j ufw6-reject-input
+-A INPUT -j ufw6-track-input
+-A FORWARD -j ufw6-before-logging-forward
+-A FORWARD -j ufw6-before-forward
+-A FORWARD -j ufw6-after-forward
+-A FORWARD -j ufw6-after-logging-forward
+-A FORWARD -j ufw6-reject-forward
+-A FORWARD -j ufw6-track-forward
+-A OUTPUT -j ufw6-before-logging-output
+-A OUTPUT -j ufw6-before-output
+-A OUTPUT -j ufw6-after-output
+-A OUTPUT -j ufw6-after-logging-output
+-A OUTPUT -j ufw6-reject-output
+-A OUTPUT -j ufw6-track-output
+
+=== end

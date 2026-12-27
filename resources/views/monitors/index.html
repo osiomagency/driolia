@@ -1,0 +1,54 @@
+{% extends "layouts.app" %}
+{% set title = "Sondes" %}
+
+{% block content %}
+{% call ui.page_header("Sondes", "Le panel appelle tes sites, tes API et tes ports chaque minute.") %}
+{% if can.manage_monitors %}<a href="{{ route("monitors::create") }}" class="btn btn-primary">{{ ui.icon("plus") }} Ajouter une sonde</a>{% endif %}
+{% endcall %}
+
+{% if not monitors %}
+{% call ui.empty_state("activity", "Aucune sonde", "Ajoute l'adresse d'un site pour être prévenu s'il tombe ou si son certificat expire.") %}
+{% if can.manage_monitors %}<a href="{{ route("monitors::create") }}" class="btn">Ajouter une sonde</a>{% endif %}
+{% endcall %}
+{% else %}
+<div class="panel overflow-hidden">
+    {# On a phone each row restacks: name and state, then response time and certificate. #}
+    <table class="data-table max-sm:block sm:table-fixed">
+        <thead class="max-sm:sr-only">
+            <tr>
+                <th scope="col" class="pl-5">Sonde</th>
+                <th scope="col" class="hidden w-36 text-right lg:table-cell">Disponibilité, sur 1 h</th>
+                <th scope="col" class="w-44 lg:w-72 xl:w-88">Temps de réponse, sur 1 h</th>
+                <th scope="col" class="w-24 text-right lg:w-28">Certificat</th>
+                <th scope="col" class="w-32 pr-5 text-right">État</th>
+            </tr>
+        </thead>
+        <tbody class="max-sm:block">
+            {% for monitor in monitors %}
+            <tr class="relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-3 max-sm:px-5 max-sm:py-4">
+                <td class="py-3.5 pl-5 max-sm:p-0">
+                    <a href="{{ route("monitors::show", monitor.id) }}" class="block truncate font-medium after:absolute after:inset-0">{{ monitor.name }}</a>
+                    <p class="mt-0.5 truncate font-mono text-xs text-ink-3">{{ monitor.target }}</p>
+                </td>
+                <td class="hidden text-right whitespace-nowrap tabular-nums lg:table-cell {{ "font-medium text-bad" if monitor.availability is not none and monitor.availability < 0.99 else "text-ink-2" }}">{{ ui.availability(monitor.availability) }}</td>
+                <td class="max-sm:order-3 max-sm:p-0">
+                    <div class="flex items-center gap-4">
+                        {{ ui.sparkline(monitor.latency_chart, "Temps de réponse de " ~ monitor.name, attrs={"class": "h-7! min-w-0 flex-1"}) }}
+                        <span class="w-16 shrink-0 text-right font-medium whitespace-nowrap tabular-nums">{{ monitor.latency|unit("milliseconds") }}</span>
+                    </div>
+                </td>
+                <td class="text-right whitespace-nowrap tabular-nums max-sm:order-4 max-sm:p-0 {{ "max-sm:invisible " if monitor.certificate_days is none }}{{ "font-medium text-warn" if monitor.certificate_days is not none and monitor.certificate_days < 14 else "text-ink-2" }}"><span class="text-xs text-ink-3 sm:hidden" aria-hidden="true">certificat </span>{{ monitor.certificate_days|unit("days") }}</td>
+                <td class="pr-5 text-right max-sm:order-2 max-sm:p-0">
+                    {% if monitor.is_enabled %}
+                    {{ ui.status_badge(monitor.status) }}
+                    {% else %}
+                    <span class="badge">en pause{{ ui.icon("pause", attrs={"class": "size-3!"}) }}</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,296 @@
+{# Who can sign in on a server over SSH. Rendered alone inside #ssh-access-panel. #}
+{% import "components" as ui %}
+
+{% macro removal_button(label, url, values, question, is_danger=true) %}
+<button type="button" class="btn btn-ghost btn-small{% if is_danger %} text-bad hover:bg-bad-soft hover:text-bad{% endif %}"
+        hx-post="{{ url }}" hx-vals='{{ values|tojson }}' hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+        hx-disabled-elt="this" hx-confirm="{{ question }}">
+    {{ label }}
+</button>
+{% endmacro %}
+
+{% macro set_up_button(label) %}
+<form hx-post="{{ route("server_fail2ban::store", server_id) }}" hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+      hx-indicator="find button" hx-disabled-elt="find button">
+    <button type="submit" class="btn">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro dialog_footer(label) %}
+<div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3">
+    <button type="button" class="btn" data-close-dialog>Annuler</button>
+    <button type="submit" class="btn btn-primary">{{ label }}</button>
+</div>
+{% endmacro %}
+
+{% set may_act = can.manage_ssh_access %}
+{% include "servers.partials.notices" %}
+
+{% if confirmation and may_act %}
+{% call ui.alert("warn") %}
+<p class="font-medium">{{ "Les comptes" if confirmation.is_plural else "Le compte" }} {{ confirmation.accounts }} {{ "n'ont" if confirmation.is_plural else "n'a" }} pas de clé personnelle.</p>
+<p class="mt-0.5 text-pretty">Avec ces règles, plus personne ne pourra ouvrir une session SSH avec {{ "ces comptes" if confirmation.is_plural else "ce compte" }}. Ajoute d'abord une clé, ou continue si c'est voulu. Rien n'a encore changé.</p>
+<form class="mt-3 flex flex-wrap gap-2" hx-put="{{ route("server_ssh_accesses::update", server_id) }}" hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+      hx-indicator="find button" hx-disabled-elt="find button">
+    <input type="hidden" name="passwords" value="{{ confirmation.passwords }}">
+    <input type="hidden" name="root" value="{{ confirmation.root }}">
+    <input type="hidden" name="is_confirmed" value="true">
+    <button type="submit" class="btn btn-danger">Continuer quand même</button>
+</form>
+{% endcall %}
+{% endif %}
+
+{% if state %}
+{% call ui.state_panel(state.title, state.text, state.level, "key" if state.level == "ok" else "lock" if state.level != "bad" else "alert") %}
+{% if state.offers_keys_only and may_act %}
+<button type="button" class="btn btn-primary"
+        hx-put="{{ route("server_ssh_accesses::update", server_id) }}" hx-vals='{{ {"passwords": "refused"}|tojson }}'
+        hx-target="#ssh-access-panel" hx-swap="innerHTML show:top" hx-disabled-elt="this"
+        {%- if not access.locks_out %} hx-confirm="Exiger une clé sur {{ server_name }} ? Les mots de passe seront refusés pour tous les comptes. Les sessions ouvertes le restent."{% endif %}>
+    Exiger une clé
+</button>
+{% endif %}
+{% endcall %}
+
+<div class="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+    <div class="flex min-w-0 flex-col gap-8">
+        {% if access %}
+        <section class="flex flex-col gap-4">
+            {% call ui.section_header("Clés autorisées", "Qui peut ouvrir une session, et avec quelle clé.") %}
+            {% if may_act %}
+            <button type="button" class="btn{{ " btn-primary" if not state.offers_keys_only }}" data-open-dialog="#ssh-key-dialog">{{ ui.icon("plus") }} Ajouter une clé</button>
+            {% endif %}
+            {% endcall %}
+
+            {# One group of rows per account. On a phone the fingerprint goes under the name of the key. #}
+            <div class="panel overflow-hidden">
+                <table class="data-table max-sm:block">
+                    <thead class="max-sm:sr-only">
+                        <tr>
+                            <th scope="col" class="pl-5!">Clé</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Empreinte</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    {% for account in access.accounts %}
+                    <tbody class="max-sm:block {{ "border-t border-line" if not loop.first }}">
+                        <tr class="bg-rail hover:bg-rail! max-sm:block">
+                            <th scope="rowgroup" colspan="4" class="pl-5! max-sm:block">
+                                <span class="flex flex-wrap items-baseline gap-x-2.5 whitespace-normal">
+                                    <span class="font-mono text-[0.8125rem] font-semibold break-all text-ink">{{ account.name }}</span>
+                                    <span class="font-normal">{{ account.way_in }}</span>
+                                </span>
+                            </th>
+                        </tr>
+                        {% for key in account.keys %}
+                        {% set key_id = "ssh-key-" ~ loop.index ~ "-" ~ loop.length ~ "-" ~ account.name|replace(".", "_")|replace("@", "_") %}
+                        <tr class="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center">
+                            <td class="w-full max-w-0 pl-5! max-sm:max-w-none">
+                                <p class="flex min-w-0 items-center gap-2">
+                                    <span class="truncate font-medium" title="{{ key.name }}">{{ key.name or "Sans nom" }}</span>
+                                    {% if key.is_panel %}<span class="badge badge-accent">{% if key.is_locked %}{{ ui.icon("lock", attrs={"class": "size-3"}) }}{% endif %} panel</span>{% endif %}
+                                    {% if key.is_authority %}<span class="badge badge-warn" title="Toute clé signée par celle-ci ouvre le compte">autorité</span>{% elif key.options %}<span class="badge">limitée</span>{% endif %}
+                                    {% if key.is_weak %}<span class="badge badge-warn" title="Trop courte ou trop ancienne pour résister : remplace-la">faible</span>{% endif %}
+                                </p>
+                                {% if key.options %}<p class="mt-0.5 truncate font-mono text-xs text-ink-3" title="{{ key.options }}">{{ key.options }}</p>{% endif %}
+                            </td>
+                            <td class="text-xs whitespace-nowrap text-ink-2 max-sm:order-3 max-sm:hidden">{{ key.label }}</td>
+                            <td class="max-sm:order-4 max-sm:col-span-2 max-sm:pt-0! max-sm:pl-5!">
+                                <span class="flex items-center gap-1">
+                                    <span class="shrink-0 text-xs text-ink-2 sm:hidden">{{ key.label }}</span>
+                                    <code id="{{ key_id }}" class="w-36 truncate font-mono text-xs text-ink-2" title="{{ key.fingerprint }}">{{ key.fingerprint }}</code>
+                                    <button type="button" class="btn btn-ghost btn-small text-ink-3" data-copy="#{{ key_id }}" title="Copier l'empreinte entière">Copier</button>
+                                </span>
+                            </td>
+                            <td class="pr-3! text-right max-sm:order-2 max-sm:pl-0!">
+                                {% if may_act and key.can_be_removed %}
+                                {{ removal_button("Retirer", route("server_ssh_keys::destroy", server_id), {"_method": "DELETE", "account": account.name, "fingerprint": key.fingerprint}, key.question) }}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr class="max-sm:block"><td colspan="4" class="pl-5! text-ink-3 max-sm:block">Aucune clé.</td></tr>
+                        {% endfor %}
+                        {% for remark in account.remarks %}
+                        <tr class="max-sm:block"><td colspan="4" class="pl-5! text-xs break-words text-ink-3 max-sm:block">{{ remark }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    {% endfor %}
+                </table>
+            </div>
+            {% if access.has_more_accounts %}
+            <p class="text-xs text-ink-3">Seuls les 100 premiers comptes sont affichés.</p>
+            {% endif %}
+        </section>
+
+        <section class="flex flex-col gap-4">
+            {{ ui.section_header("Règles de connexion") }}
+            {% if may_act and not access.obstacle %}
+            <form class="panel overflow-hidden" hx-put="{{ route("server_ssh_accesses::update", server_id) }}" hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+                  hx-indicator="find button" hx-disabled-elt="find button">
+                <div class="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2">
+                    {{ ui.select("passwords", "Mots de passe", options=[["refused", "Refusés, il faut une clé"], ["accepted", "Acceptés"]], value=access.passwords) }}
+                    {{ ui.select("root", "Connexion en root", options=access.root_choices, value=access.root, hint=access.root_hint) }}
+                </div>
+                <div class="flex justify-end border-t border-line bg-rail px-5 py-3">
+                    <button type="submit" class="btn">Enregistrer les règles</button>
+                </div>
+            </form>
+            {% else %}
+            <dl class="panel grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2">
+                <div><dt class="text-xs text-ink-3">Mots de passe</dt><dd class="mt-0.5">{{ "Refusés, il faut une clé" if access.passwords == "refused" else "Acceptés" }}</dd></div>
+                <div><dt class="text-xs text-ink-3">Connexion en root</dt><dd class="mt-0.5">{{ access.root_label }}</dd></div>
+                {% if access.obstacle and may_act %}<p class="text-pretty text-ink-2 sm:col-span-2">{{ access.obstacle }}</p>{% endif %}
+            </dl>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {% if fail2ban %}
+        <section class="flex flex-col gap-4">
+            {% set is_blocking = fail2ban.state == "watching" and not fail2ban.missing_tool %}
+            {% set failures = fail2ban.failure_count ~ (" connexions ratées" if fail2ban.failure_count > 1 else " connexion ratée") ~ " depuis le démarrage de fail2ban." %}
+            {% call ui.section_header("Adresses bannies", failures if fail2ban.state == "watching" else none) %}
+            {% if may_act and is_blocking %}
+            <button type="button" class="btn" data-open-dialog="#ssh-ban-dialog">{{ ui.icon("plus") }} Bannir une adresse</button>
+            {% endif %}
+            {% endcall %}
+
+            {% if fail2ban.missing_tool %}
+            {% call ui.alert("warn") %}
+            <p class="text-pretty">Fail2ban compte les échecs mais ne bloque personne : il passe par {{ fail2ban.missing_tool }}, absent de ce serveur.{% if not may_act %} Quelqu'un qui gère les accès SSH peut le réparer.{% endif %}</p>
+            {% if may_act and fail2ban.can_be_set_up %}<div class="mt-3">{{ set_up_button("Réparer fail2ban") }}</div>{% endif %}
+            {% endcall %}
+            {% endif %}
+
+            {% if fail2ban.state != "watching" %}
+            {% set title = {"missing": "Fail2ban n'est pas installé", "stopped": "Fail2ban est arrêté", "idle": "Fail2ban ne surveille pas SSH"}[fail2ban.state] %}
+            {% call ui.empty_state("shield", title, "Il lit le journal de SSH et bloque pour un temps les adresses qui ratent trop de connexions.") %}
+            {% if may_act and fail2ban.can_be_set_up %}
+            {{ set_up_button({"missing": "Installer fail2ban", "stopped": "Démarrer fail2ban", "idle": "Surveiller SSH"}[fail2ban.state]) }}
+            {% elif may_act %}
+            <p class="max-w-md text-pretty text-ink-2">Le panel ne sait l'installer que sur Debian et Ubuntu. Ici, installe le paquet <code class="inline-code">fail2ban</code>, active sa prison <code class="inline-code">sshd</code>, puis recharge cette page.</p>
+            {% endif %}
+            {% endcall %}
+            {% elif fail2ban.bans %}
+            <div class="panel overflow-hidden">
+                <table class="data-table max-sm:block">
+                    <thead class="max-sm:sr-only">
+                        <tr>
+                            <th scope="col" class="pl-5!">Adresse</th>
+                            <th scope="col">Bannie</th>
+                            <th scope="col">Débloquée</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="max-sm:block">
+                        {% for ban in fail2ban.bans %}
+                        <tr class="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center">
+                            <td class="w-full pl-5! font-mono text-xs font-medium break-all">{{ ban.address }}</td>
+                            <td class="whitespace-nowrap text-ink-2 max-sm:hidden">{{ ban.since|ago }}</td>
+                            <td class="whitespace-nowrap text-ink-2 max-sm:order-3 max-sm:col-span-2 max-sm:pt-0! max-sm:pl-5!"><span class="sm:hidden">Débloquée </span>{% if ban.until %}{{ ban.until|ago }}{% elif ban.since %}jamais{% else %}—{% endif %}</td>
+                            <td class="pr-3! text-right max-sm:pl-0!">
+                                {% if may_act %}
+                                {{ removal_button("Débloquer", route("server_ssh_bans::destroy", server_id), {"_method": "DELETE", "address": ban.address}, "Débloquer " ~ ban.address ~ " ? Cette adresse pourra de nouveau tenter de se connecter.", is_danger=false) }}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif is_blocking %}
+            <p class="panel px-5 py-4 text-ink-2">Aucune adresse bannie en ce moment.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+    </div>
+
+    <aside class="flex min-w-0 flex-col gap-6 sm:max-xl:grid sm:max-xl:grid-cols-2" aria-label="À savoir">
+        {% if facts %}
+        <dl class="flex flex-col gap-2.5">
+            {% for term, value in facts %}
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"><dt class="text-ink-3">{{ term }}</dt><dd class="min-w-0 font-mono text-[0.8125rem] break-words">{{ value }}</dd></div>
+            {% endfor %}
+        </dl>
+        {% endif %}
+
+        <section>
+            <h3 class="font-semibold">Sessions ouvertes</h3>
+            {% if sessions %}
+            <ul class="mt-2 flex flex-col gap-2.5">
+                {% for session in sessions %}
+                <li><p class="font-mono text-[0.8125rem] break-all">{{ session.account }}</p><p class="text-xs text-ink-3">{{ session.address or "adresse inconnue" }}{% if session.since %}, {{ session.since|ago }}{% endif %}</p></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-1 text-ink-2">Personne n'est connecté, à part le panel.</p>
+            {% endif %}
+        </section>
+
+        <section>
+            <h3 class="font-semibold">Dernières connexions</h3>
+            {% if sign_ins %}
+            <ul class="mt-2 flex flex-col gap-2.5">
+                {% for sign_in in sign_ins %}
+                <li><p class="font-mono text-[0.8125rem] break-all">{{ sign_in.account }}</p><p class="text-xs break-words text-ink-3">{{ sign_in.address }}, {{ sign_in.at|ago }}, {{ sign_in.with }}</p></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-1 text-ink-2">Aucune depuis 14 jours, à part celles du panel.</p>
+            {% endif %}
+        </section>
+
+        {% if may_act and access %}
+        <section>
+            <h3 class="font-semibold">Filet de sécurité</h3>
+            <p class="mt-1 text-pretty text-ink-2">Si le panel ne peut plus se connecter, le serveur annule le changement tout seul après une minute.</p>
+        </section>
+        {% endif %}
+    </aside>
+</div>
+
+{% if may_act and access %}
+<dialog id="ssh-key-dialog" data-forgets class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" aria-labelledby="ssh-key-title">
+    <form hx-post="{{ route("server_ssh_keys::store", server_id) }}" hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+          hx-indicator="find button[type=submit]" hx-disabled-elt="find button[type=submit]">
+        <div class="flex flex-col gap-5 p-5">
+            <h2 id="ssh-key-title" class="section-title">Ajouter une clé</h2>
+            <div class="flex flex-col gap-1.5">
+                <label for="ssh-key-account" class="text-sm font-medium">Compte</label>
+                <select id="ssh-key-account" name="account" class="input" required>
+                    {% for account in access.accounts if account.can_receive %}<option value="{{ account.name }}">{{ account.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label for="ssh-public-key" class="text-sm font-medium">Clé publique</label>
+                {% set is_replacement = false %}
+                {% include "servers.partials.ssh-key-field" %}
+                <p id="ssh-public-key-hint" class="text-xs text-ink-3">Le contenu du fichier <code class="inline-code">.pub</code>, sur une ligne. Qui possède la clé privée pourra ouvrir ce compte.</p>
+                <p id="ssh-key-refusal" class="text-sm text-bad empty:hidden" role="alert"></p>
+            </div>
+        </div>
+        {{ dialog_footer("Ajouter la clé") }}
+    </form>
+</dialog>
+{% endif %}
+
+{% if may_act and fail2ban and fail2ban.state == "watching" and not fail2ban.missing_tool %}
+<dialog id="ssh-ban-dialog" data-forgets class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" aria-labelledby="ssh-ban-title">
+    <form hx-post="{{ route("server_ssh_bans::store", server_id) }}" hx-target="#ssh-access-panel" hx-swap="innerHTML show:top"
+          hx-indicator="find button[type=submit]" hx-disabled-elt="find button[type=submit]">
+        <div class="flex flex-col gap-5 p-5">
+            <h2 id="ssh-ban-title" class="section-title">Bannir une adresse</h2>
+            <div class="flex flex-col gap-1.5">
+                <label for="ssh-ban-address" class="text-sm font-medium">Adresse IP</label>
+                <input id="ssh-ban-address" name="address" class="input font-mono" required autocomplete="off" spellcheck="false" placeholder="203.0.113.4" aria-describedby="ssh-ban-hint ssh-ban-refusal">
+                <p id="ssh-ban-hint" class="text-xs text-ink-3">Elle ne pourra plus joindre SSH{% if fail2ban.ban_duration %} pendant {{ fail2ban.ban_duration }}, la durée réglée dans fail2ban{% endif %}. Les autres ports lui restent ouverts.</p>
+                <p id="ssh-ban-refusal" class="text-sm text-bad empty:hidden" role="alert"></p>
+            </div>
+        </div>
+        {{ dialog_footer("Bannir l'adresse") }}
+    </form>
+</dialog>
+{% endif %}
+{% endif %}

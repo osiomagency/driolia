@@ -1,0 +1,173 @@
+
+@@server
+ root=1
+ id=debian
+ version=13
+ name=Debian GNU/Linux
+ support_end=
+
+@@releases
+ version,codename,series,created,release,eol,eol-lts,eol-elts
+ 13,Trixie,trixie,2023-06-10,2025-08-09,2028-08-09,2030-06-30,2035-06-30
+
+@@roots
+
+@@passwords
+ 
+
+@@sshd
+ usepam yes
+ permitrootlogin without-password
+ passwordauthentication yes
+ kbdinteractiveauthentication no
+ permitemptypasswords no
+ authenticationmethods any
+ persourcepenalties crash:90 authfail:5 noauth:1 grace-exceeded:10 refuseconnection:10 max:600 min:15 max-sources4:65536 max-sources6:65536 overflow:permissive overflow6:permissive
+
+@@sshd_account
+ account=root
+ usepam yes
+ permitrootlogin without-password
+ passwordauthentication yes
+ kbdinteractiveauthentication no
+ permitemptypasswords no
+ authenticationmethods any
+ persourcepenalties crash:90 authfail:5 noauth:1 grace-exceeded:10 refuseconnection:10 max:600 min:15 max-sources4:65536 max-sources6:65536 overflow:permissive overflow6:permissive
+
+@@weak_keys
+
+@@host_keys
+ 600|root|root|/etc/ssh/ssh_host_rsa_key
+ 600|root|root|/etc/ssh/ssh_host_ecdsa_key
+ 600|root|root|/etc/ssh/ssh_host_ed25519_key
+
+@@files
+ 640|root|shadow|/etc/shadow
+ 640|root|shadow|/etc/shadow-
+ 640|root|shadow|/etc/gshadow
+ 640|root|shadow|/etc/gshadow-
+ 644|root|root|/etc/passwd
+ 644|root|root|/etc/group
+ 440|root|root|/etc/sudoers
+
+@@sudo
+ deploy
+
+@@network
+ interface=enp0s2
+ address=10.0.2.15
+
+@@firewalls
+
+@@iptables
+ -P INPUT ACCEPT
+ -P FORWARD ACCEPT
+ -P OUTPUT ACCEPT
+ -N ufw-after-forward
+ -N ufw-after-input
+ -N ufw-after-logging-forward
+ -N ufw-after-logging-input
+ -N ufw-after-logging-output
+ -N ufw-after-output
+ -N ufw-before-forward
+ -N ufw-before-input
+ -N ufw-before-logging-forward
+ -N ufw-before-logging-input
+ -N ufw-before-logging-output
+ -N ufw-before-output
+ -N ufw-reject-forward
+ -N ufw-reject-input
+ -N ufw-reject-output
+ -N ufw-track-forward
+ -N ufw-track-input
+ -N ufw-track-output
+ -A INPUT -j ufw-before-logging-input
+ -A INPUT -j ufw-before-input
+ -A INPUT -j ufw-after-input
+ -A INPUT -j ufw-after-logging-input
+ -A INPUT -j ufw-reject-input
+ -A INPUT -j ufw-track-input
+ -A FORWARD -j ufw-before-logging-forward
+ -A FORWARD -j ufw-before-forward
+ -A FORWARD -j ufw-after-forward
+ -A FORWARD -j ufw-after-logging-forward
+ -A FORWARD -j ufw-reject-forward
+ -A FORWARD -j ufw-track-forward
+ -A OUTPUT -j ufw-before-logging-output
+ -A OUTPUT -j ufw-before-output
+ -A OUTPUT -j ufw-after-output
+ -A OUTPUT -j ufw-after-logging-output
+ -A OUTPUT -j ufw-reject-output
+ -A OUTPUT -j ufw-track-output
+
+@@ip6tables
+ -P INPUT ACCEPT
+ -P FORWARD ACCEPT
+ -P OUTPUT ACCEPT
+ -N ufw6-after-forward
+ -N ufw6-after-input
+ -N ufw6-after-logging-forward
+ -N ufw6-after-logging-input
+ -N ufw6-after-logging-output
+ -N ufw6-after-output
+ -N ufw6-before-forward
+ -N ufw6-before-input
+ -N ufw6-before-logging-forward
+ -N ufw6-before-logging-input
+ -N ufw6-before-logging-output
+ -N ufw6-before-output
+ -N ufw6-reject-forward
+ -N ufw6-reject-input
+ -N ufw6-reject-output
+ -N ufw6-track-forward
+ -N ufw6-track-input
+ -N ufw6-track-output
+ -A INPUT -j ufw6-before-logging-input
+ -A INPUT -j ufw6-before-input
+ -A INPUT -j ufw6-after-input
+ -A INPUT -j ufw6-after-logging-input
+ -A INPUT -j ufw6-reject-input
+ -A INPUT -j ufw6-track-input
+ -A FORWARD -j ufw6-before-logging-forward
+ -A FORWARD -j ufw6-before-forward
+ -A FORWARD -j ufw6-after-forward
+ -A FORWARD -j ufw6-after-logging-forward
+ -A FORWARD -j ufw6-reject-forward
+ -A FORWARD -j ufw6-track-forward
+ -A OUTPUT -j ufw6-before-logging-output
+ -A OUTPUT -j ufw6-before-output
+ -A OUTPUT -j ufw6-after-output
+ -A OUTPUT -j ufw6-after-logging-output
+ -A OUTPUT -j ufw6-reject-output
+ -A OUTPUT -j ufw6-track-output
+
+@@ports
+ Netid State  Recv-Q Send-Q    Local Address:Port Peer Address:PortProcess                                                                      
+ tcp   LISTEN 0      4096         127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=329,fd=21))                                   
+ tcp   LISTEN 0      4096            0.0.0.0:5355      0.0.0.0:*    users:(("systemd-resolve",pid=329,fd=12))                                   
+ tcp   LISTEN 0      128             0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=516,fd=6))                                               
+ tcp   LISTEN 0      4096      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=329,fd=19))                                   
+ tcp   LISTEN 0      511             0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=541,fd=5),("nginx",pid=540,fd=5),("nginx",pid=539,fd=5))
+ tcp   LISTEN 0      4096               [::]:5355         [::]:*    users:(("systemd-resolve",pid=329,fd=14))                                   
+ tcp   LISTEN 0      128                [::]:22           [::]:*    users:(("sshd",pid=516,fd=7))                                               
+ tcp   LISTEN 0      511                [::]:80           [::]:*    users:(("nginx",pid=541,fd=6),("nginx",pid=540,fd=6),("nginx",pid=539,fd=6))
+
+@@guards
+ fail2ban=sshd
+
+@@updates_apt
+Inst sudo [1.9.16p2-3+deb13u5] (1.9.16p2-3+deb13u9 Debian-Security:13/stable-security [amd64])
+
+@@apt
+ index_age=1027
+ unattended=1
+ periodic=1
+ enabled=
+ timer=enabled
+
+@@reboot
+ apt=1
+ running=6.12.122+deb13-cloud-amd64
+ kernel=6.12.122+deb13-cloud-amd64
+
+@@end

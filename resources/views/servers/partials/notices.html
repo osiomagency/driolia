@@ -1,0 +1,9 @@
+{# `notice` and `failure` are optional messages; the parent spaces them. #}
+{% import "components" as ui %}
+{% if notice is defined and notice %}
+{% call ui.alert("ok") %}{{ notice }}{% endcall %}
+{% endif %}
+
+{% if failure is defined and failure %}
+{% call ui.alert("bad") %}{{ failure }}{% endcall %}
+{% endif %}

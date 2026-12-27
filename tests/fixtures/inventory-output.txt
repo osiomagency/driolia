@@ -1,0 +1,32 @@
+
+@@hardware
+processor=AMD EPYC 7763 64-Core Processor
+vendor=QEMU
+product=Standard PC
+virtualization=kvm
+timezone=Europe/Paris
+docker=27.3.1
+packages=812
+
+@@block_devices
+nvme0n1 85899345920 disk Samsung SSD 980
+nvme0n1p1 85898297344 part
+
+@@addresses
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 203.0.113.10/24 brd 203.0.113.255 scope global eth0\       valid_lft forever
+2: eth0    inet6 fe80::1/64 scope link \       valid_lft forever preferred_lft forever
+
+@@ports
+tcp   LISTEN 0      4096         0.0.0.0:443        0.0.0.0:*    users:(("nginx",pid=812,fd=6),("nginx",pid=811,fd=6))
+tcp   LISTEN 0      244        127.0.0.1:5432       0.0.0.0:*    users:(("postgres",pid=700,fd=5))
+tcp   LISTEN 0      128             [::]:22            [::]:*    users:(("sshd",pid=600,fd=4))
+udp   UNCONN 0      0            0.0.0.0:68         0.0.0.0:*
+
+@@accounts
+root|0|/bin/bash
+deploy|1000|/bin/bash
+
+@@updates_apt
+Inst curl [8.5.0-2ubuntu10.4] (8.5.0-2ubuntu10.5 Ubuntu:24.04/noble-updates [amd64])
+Inst openssl [3.0.13-0ubuntu3.3] (3.0.13-0ubuntu3.4 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64])

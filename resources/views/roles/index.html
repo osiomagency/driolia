@@ -1,0 +1,48 @@
+{# Variables: roles, a list of RoleRow (see handlers/roles.rs). #}
+{% extends "layouts.app" %}
+{% set title = "Rôles" %}
+
+{% block content %}
+{% include "users.tabs" %}
+
+<section class="flex flex-col gap-4">
+    {% call ui.section_header("Rôles", "Ce qu'un compte peut faire, et sur quels serveurs. Chaque compte a un seul rôle.") %}
+    <a href="{{ route("roles::create") }}" class="btn btn-primary">{{ ui.icon("plus") }} Créer un rôle</a>
+    {% endcall %}
+
+    {% set columns = "md:grid-cols-[13rem_12rem_minmax(0,1fr)_6rem_1rem]" %}
+    <div class="panel overflow-hidden">
+        <div class="hidden gap-x-6 border-b border-line px-5 py-2 text-xs font-medium text-ink-3 md:grid {{ columns }}" aria-hidden="true">
+            <span>Rôle</span>
+            <span>Serveurs</span>
+            <span>Permissions</span>
+            <span class="text-right">Comptes</span>
+        </div>
+        <ul class="divide-y divide-line">
+            {% for role in roles %}
+            <li class="group relative grid items-start gap-x-6 gap-y-1 px-5 py-3 {{ columns }}{{ " transition-colors hover:bg-sunken/60" if role.is_editable }}">
+                <div class="min-w-0">
+                    {% if role.is_editable %}
+                    <a href="{{ route("roles::edit", role.id) }}" class="font-medium break-words after:absolute after:inset-0">{{ role.name }}</a>
+                    {% else %}
+                    <span class="font-medium break-words">{{ role.name }}</span>
+                    {% endif %}
+                </div>
+                <p class="text-ink-2">
+                    {%- if role.groups is none %}Tous les serveurs
+                    {%- elif role.groups %}{{ "Groupes " if role.groups|length > 1 else "Groupe " }}{{ role.groups|join(", ") }}
+                    {%- else %}Aucun : ses groupes ont été supprimés{% endif -%}
+                </p>
+                <p class="text-pretty text-ink-2">
+                    {%- if role.has_every_permission %}Toutes, y compris celles à venir
+                    {%- elif role.permissions %}{{ role.permissions|join(" · ") }}
+                    {%- else %}Voir l'état des serveurs, rien d'autre{% endif -%}
+                </p>
+                <p class="text-xs/5 text-ink-3 tabular-nums md:text-right">{{ role.user_count }} <span class="md:sr-only">compte{{ "s" if role.user_count > 1 }}</span></p>
+                {% if role.is_editable %}{{ ui.icon("chevron-right", attrs={"class": "mt-0.5 text-ink-3 transition-transform group-hover:translate-x-0.5 max-md:hidden"}) }}{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{# How to connect a server. Variables: choices, a list of connections among "ssh", "agent" and "metrics_agent", and chosen (one of them).
+   The SSH fields follow the choice only where SSH is one: other pages show both side by side. #}
+{% set texts = {
+    "ssh": ["SSH", "Le panel se connecte au serveur. Le port SSH doit lui être accessible."],
+    "agent": ["Agent, accès complet", "Le serveur appelle le panel, sans port à ouvrir. L'agent est root et exécute ce que le panel lui demande, comme une connexion SSH en root."],
+    "metrics_agent": ["Agent, métriques seulement", "L'agent envoie ses relevés depuis un compte sans privilège et refuse toute commande. Ni terminal, ni services, ni Docker, ni mises à jour depuis le panel."],
+} %}
+{% set message = error("connection") %}
+<fieldset class="flex min-w-0 flex-col gap-1.5">
+    <legend class="mb-1.5 text-sm font-medium">Connexion</legend>
+    <div class="flex flex-col gap-2">
+        {% for choice in choices %}
+        <label class="flex min-w-0 cursor-pointer gap-3 rounded-control border border-line-strong px-4 py-3 transition-colors hover:bg-sunken has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+            <input type="radio" name="connection" value="{{ choice }}" class="checkbox mt-0.5 outline-none" required{% if "ssh" in choices %} data-toggles="[data-ssh-only]" data-toggles-when="ssh"{% endif %}{{ " checked" if old("connection", chosen) == choice }}>
+            <span class="min-w-0">
+                <span class="block font-medium">{{ texts[choice][0] }}</span>
+                <span class="mt-0.5 block text-pretty text-ink-2">{{ texts[choice][1] }}</span>
+            </span>
+        </label>
+        {% endfor %}
+    </div>
+    {% if message %}<p class="text-xs text-bad">{{ message }}</p>{% endif %}
+</fieldset>
