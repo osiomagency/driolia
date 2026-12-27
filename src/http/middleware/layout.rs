@@ -6,7 +6,8 @@ use laravel::time::Timestamp;
 use laravel::view;
 use serde::Serialize;
 
-use crate::models::{Problem, ServerGroup, ServerStatus, User};
+use crate::models::{PanelUpdates, Problem, ServerGroup, ServerStatus, User};
+use crate::services::panel_updates;
 use crate::support::collector;
 use crate::support::rights::Rights;
 
@@ -50,6 +51,15 @@ pub async fn share_layout(auth: Auth<User>, rights: Rights, request: Request, ne
         "collector_is_stopped",
         has_been_collected && !collector::is_running().await?,
     );
+    // Only on the home page: a version can wait, and the other pages do not have to say so.
+    if rights.is_admin() && request.path() == "/" {
+        let updates = PanelUpdates::current().await?;
+        view::share(
+            "announced_version",
+            updates.as_ref().and_then(panel_updates::newer_version),
+        );
+    }
+
     view::share("navigation_servers", servers);
     view::share("server_groups", server_groups(&rights).await?);
 

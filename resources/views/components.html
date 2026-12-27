@@ -89,8 +89,8 @@
 
 {# {% call ui.alert("bad") %}…{% endcall %}; level: ok, warn or bad. #}
 {% macro alert(level="ok", attrs={}) %}
-<div {{ attributes(attrs).merge(role="alert" if level == "bad" else "status", class=["flex items-start gap-3 rounded-panel border px-4 py-3 text-sm", {"border-ok/20 bg-ok-soft text-ok": level == "ok", "border-warn/20 bg-warn-soft text-warn": level == "warn", "border-bad/20 bg-bad-soft text-bad": level == "bad"}]) }}>
-    {{ icon("check" if level == "ok" else "alert", attrs={"class": "mt-0.5"}) }}
+<div {{ attributes(attrs).merge(role="alert" if level == "bad" else "status", class=["flex items-start gap-3 rounded-panel border px-4 py-3 text-sm", {"border-ok/20 bg-ok-soft text-ok": level == "ok", "border-warn/20 bg-warn-soft text-warn": level == "warn", "border-accent/20 bg-accent-soft text-accent": level == "info", "border-bad/20 bg-bad-soft text-bad": level == "bad"}]) }}>
+    {{ icon({"ok": "check", "info": "info"}[level] or "alert", attrs={"class": "mt-0.5"}) }}
     <div class="min-w-0 flex-1">{{ caller() }}</div>
 </div>
 {% endmacro %}

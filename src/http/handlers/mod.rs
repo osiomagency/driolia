@@ -24,6 +24,8 @@ pub mod mail_tests;
 pub mod monitor_checks;
 pub mod monitors;
 pub mod openapi_documents;
+pub mod panel_update_checks;
+pub mod panel_updates;
 pub mod passkey_confirmations;
 pub mod passkey_session_challenges;
 pub mod passkey_sessions;

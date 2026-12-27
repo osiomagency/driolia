@@ -1,5 +1,5 @@
 {# Variables: settings (a MailSettings, or none), has_password, encryptions (pairs), default_name, env_mailer_sends,
-   can_test, own_address. #}
+   can_test, own_address, then what settings/partials/updates.html needs. #}
 {% extends "layouts.app" %}
 {% set title = "Paramètres" %}
 
@@ -65,4 +65,6 @@
     </form>
 </section>
 {% endif %}
+
+{% include "settings.partials.updates" %}
 {% endblock %}

@@ -9,6 +9,7 @@ pub mod guarded_change;
 pub mod guess_limits;
 pub mod identity;
 pub mod panel_access;
+pub mod panel_updates;
 pub mod passkeys;
 pub mod recovery_codes;
 pub mod scheduled_runner;

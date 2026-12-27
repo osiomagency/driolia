@@ -137,6 +137,16 @@
             {% endcall %}
             {% endif %}
 
+            {% if announced_version %}
+            {% call ui.alert("info") %}
+                <p class="font-medium">La version {{ announced_version.number }} du panel est disponible.</p>
+                <p class="mt-1 text-pretty text-ink-2">
+                    Tu as la {{ announced_version.installed }}. Pour l'installer, lance <code class="inline-code">{{ update_command() }}</code> sur la machine du panel.
+                    <a href="{{ announced_version.url }}" target="_blank" rel="noopener" class="font-medium text-accent underline underline-offset-2">Voir les nouveautés</a>
+                </p>
+            {% endcall %}
+            {% endif %}
+
             {% if session("status") %}{% call ui.alert("ok") %}{{ session("status") }}{% endcall %}{% endif %}
             {% if error("connection") %}{% call ui.alert("bad") %}{{ error("connection") }}{% endcall %}{% endif %}
 

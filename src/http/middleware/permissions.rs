@@ -22,7 +22,7 @@ use Permission::*;
 use Requirement::*;
 
 /// By handler, without `app::http::handlers::`. The routes of the pages, then those of the API.
-pub const ROUTES: [(&str, Requirement); 160] = [
+pub const ROUTES: [(&str, Requirement); 162] = [
     ("servers::index", Open),
     ("servers::show", Open),
     ("servers::create", Needs(ManageServers)),
@@ -130,6 +130,8 @@ pub const ROUTES: [(&str, Requirement); 160] = [
     ("mail_settings::update", AdminOnly),
     ("mail_settings::destroy", AdminOnly),
     ("mail_tests::store", AdminOnly),
+    ("panel_updates::update", AdminOnly),
+    ("panel_update_checks::store", AdminOnly),
     ("access_events::index", Needs(ManageUsers)),
     ("roles::index", Needs(ManageRoles)),
     ("roles::create", Needs(ManageRoles)),

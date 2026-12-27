@@ -5,7 +5,7 @@ use laravel::view::minijinja::value::Value;
 use laravel::view::minijinja::{Environment, Error, ErrorKind};
 
 use crate::support::format;
-use crate::support::panel_command::{collector_command, panel_command};
+use crate::support::panel_command::{collector_command, panel_command, update_command};
 use crate::support::units::Unit;
 
 pub fn register(environment: &mut Environment<'static>) {
@@ -24,6 +24,7 @@ pub fn register(environment: &mut Environment<'static>) {
     environment.add_filter("label", label);
     environment.add_filter("panel_command", |arguments: String| panel_command(&arguments));
     environment.add_function("collector_command", collector_command);
+    environment.add_function("update_command", update_command);
     environment.add_filter("strip_lines", |text: String| {
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     });

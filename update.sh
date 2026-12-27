@@ -12,7 +12,7 @@ usage() {
     cat <<'TEXT'
 Usage : sudo driolia update [options]
 
-  --ref <version>    Installer une étiquette, une branche ou un commit précis.
+  --ref <version>    Installer une étiquette, une branche ou un commit précis, au lieu de la dernière version publiée.
   --force            Recompiler même si cette version est déjà en place.
   --help             Afficher cette aide.
 
@@ -44,23 +44,34 @@ require_root
 is_installed || die "Le panel n'est pas installé sur ce serveur." "Pour l'installer : sudo bash install.sh"
 require_local_database
 
+# The tags of the Grafana plugin and the trial versions are not versions of the panel.
+newest_version() {
+    git -C "$SOURCE" tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1
+}
+
 fetch_source() {
-    local branch target
+    local target history=()
 
     [[ -e $SOURCE/.git ]] || die "Le panel a été installé sans git : il ne sait pas où chercher la suite." \
         "Télécharge la nouvelle version, puis lance sudo bash update.sh depuis son dossier."
     trusting_git -C "$SOURCE" remote get-url origin >/dev/null 2>&1 || die "Aucun dépôt n'est réglé dans $SOURCE." \
         "Règle-le avec : sudo git -C $SOURCE remote set-url origin <adresse>"
-    trusting_git -C "$SOURCE" fetch --quiet --force --tags --prune origin ||
+    # Without its whole history, git cannot tell which of two versions comes after the other.
+    [[ $(git -C "$SOURCE" rev-parse --is-shallow-repository) == false ]] || history=(--unshallow)
+    trusting_git -C "$SOURCE" fetch --quiet --force --tags --prune "${history[@]}" origin ||
         die "Le dépôt ne répond pas." "Son adresse : $(git -C "$SOURCE" remote get-url origin)"
 
     if [[ -n $ref ]]; then
         target=$(git -C "$SOURCE" rev-parse --verify --quiet "refs/remotes/origin/$ref^{commit}" ||
             git -C "$SOURCE" rev-parse --verify --quiet "$ref^{commit}") || die "« $ref » n'existe pas dans le dépôt."
     else
-        branch=$(git -C "$SOURCE" symbolic-ref --quiet --short HEAD || true)
-        target=$(git -C "$SOURCE" rev-parse --verify --quiet "refs/remotes/origin/${branch:-HEAD}^{commit}") ||
-            die "La branche « ${branch:-par défaut} » n'existe plus dans le dépôt." "Choisis une version avec --ref."
+        target=$(git -C "$SOURCE" rev-parse --verify --quiet "$(newest_version)^{commit}") ||
+            die "Aucune version n'est publiée dans ce dépôt." "Choisis une branche avec --ref."
+
+        # An older panel could not read the database of the one in place.
+        if git -C "$SOURCE" merge-base --is-ancestor "$target" "$(installed_version)" 2>/dev/null; then
+            target=$(installed_version)
+        fi
     fi
 
     if [[ $target == "$(installed_version)" && $force == no ]]; then
@@ -70,7 +81,6 @@ fetch_source() {
 
     step "Nouvelle version"
     git -C "$SOURCE" log --oneline --no-decorate -n 15 "$(installed_version)..$target" 2>/dev/null | sed 's/^/  /' || true
-    # The branch in place follows; a version asked by its name does not become the branch of the next updates.
     git -C "$SOURCE" reset --quiet --hard "$target"
 }
 

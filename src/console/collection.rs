@@ -40,6 +40,8 @@ fn schedule(schedule: &mut Schedule) {
         .without_overlapping_for(30.minutes());
     schedule.command("metrics:prune").hourly();
     schedule.command("access:prune").hourly();
+    // Most passes have nothing to do. Not on the hour, when everybody calls GitHub.
+    schedule.command("panel:updates").hourly_at(17);
     schedule.command("auth:prune-tokens").daily();
 }
 

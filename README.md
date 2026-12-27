@@ -126,7 +126,9 @@ sudo driolia update
 
 Le panel continue de tourner pendant la compilation, puis s'arrête quelques secondes. Sa base est sauvegardée juste avant. Si la nouvelle version ne démarre pas, l'ancienne revient toute seule, avec sa base.
 
-Pour une version précise : `sudo driolia update --ref v1.2.0`.
+La commande installe la dernière [version publiée](https://github.com/osiomagency/driolia/releases). Pour une autre : `sudo driolia update --ref v1.2.0`.
+
+Le panel cherche ses nouvelles versions une fois par jour et prévient les administrateurs sur la vue d'ensemble. Il demande pour cela à GitHub la liste des versions, sans rien dire de tes serveurs. Tu peux couper cette vérification dans « Paramètres ».
 
 ## Au quotidien
 

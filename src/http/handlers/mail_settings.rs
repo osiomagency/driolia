@@ -7,8 +7,8 @@ use laravel::validation::invalid;
 use laravel::view::View;
 
 use crate::mail::outbox;
-use crate::models::{AccessEventKind, MailSettings, SmtpEncryption, User};
-use crate::services::access_log;
+use crate::models::{AccessEventKind, MailSettings, PanelUpdates, SmtpEncryption, User};
+use crate::services::{access_log, panel_updates};
 use crate::support::visit::Visit;
 
 #[laravel::input]
@@ -48,6 +48,7 @@ pub struct MailForm {
 
 pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<View> {
     let settings = MailSettings::current().await?;
+    let updates = PanelUpdates::current().await?;
 
     Ok(view(
         "settings.mail",
@@ -59,6 +60,9 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<V
             env_mailer_sends => outbox::env_mailer_sends(),
             can_test => outbox::is_configured().await?,
             own_address => user.email.clone(),
+            installed_version => panel_updates::INSTALLED_VERSION,
+            new_version => updates.as_ref().and_then(panel_updates::newer_version),
+            updates,
         },
     ))
 }

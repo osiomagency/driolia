@@ -27,6 +27,7 @@ mod login;
 mod mail_settings;
 mod monitors;
 mod notifications;
+mod panel_updates;
 mod passkeys;
 mod password_reset;
 mod probe_scripts;

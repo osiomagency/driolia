@@ -11,6 +11,15 @@ pub fn collector_command() -> String {
     format!("{} {arguments}", program(is_installed))
 }
 
+/// What installs the published version. A developer has the source, and no installer.
+pub fn update_command() -> &'static str {
+    if laravel::config().app.env.is_production() {
+        "sudo driolia update"
+    } else {
+        "git pull"
+    }
+}
+
 /// The installer puts `driolia` on the PATH, which only root may use; a developer has the `laravel` tool.
 const fn program(is_installed: bool) -> &'static str {
     if is_installed { "sudo driolia" } else { "laravel" }
