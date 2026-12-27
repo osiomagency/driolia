@@ -1,6 +1,6 @@
 [package]
 name = "driolia"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted panel to monitor and manage Linux servers"
 license = "MIT"
 edition = "2024"
