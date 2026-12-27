@@ -12,6 +12,7 @@ use crate::models::{SecurityCheck, SecurityException, Server, ServerGroup, Sever
 use crate::services::security_audit::verdict::{self, Verdict};
 use crate::services::security_audit::{self, Outcome};
 use crate::support::rights::Rights;
+use crate::support::scope::{self, Scope};
 
 /// Checks come every day: beyond that, something keeps them from running.
 const FRESH_DAYS: i64 = 3;
@@ -171,8 +172,8 @@ struct FleetSummary {
     checked: usize,
 }
 
-pub async fn fleet(rights: &Rights, group_id: Option<i64>) -> laravel::Result<View> {
-    let servers = servers(rights, group_id).await?;
+pub async fn fleet(rights: &Rights, scope: &Scope) -> laravel::Result<View> {
+    let servers = servers(rights, scope).await?;
     let ids: Vec<_> = servers.iter().map(|server| server.id).collect();
     let checks: HashMap<i64, SecurityCheck> = SecurityCheck::query()
         .filter(SecurityCheck::server_id.is_in(ids.iter().copied()))
@@ -227,21 +228,24 @@ pub async fn fleet(rights: &Rights, group_id: Option<i64>) -> laravel::Result<Vi
             summary => FleetSummary::of(&rows),
             is_running => rows.iter().any(|row| row.is_running),
             can_check => rows.iter().any(|row| row.obstacle.is_none()),
-            group_id,
+            scope => (!scope.is_everything()).then(|| scope.value()),
+            scopes => scope::choices(rights).await?,
             servers => rows,
         },
     ))
 }
 
 /// Those of the page, in the order of their names.
-pub async fn servers(rights: &Rights, group_id: Option<i64>) -> laravel::Result<Vec<Server>> {
-    Server::query()
+pub async fn servers(rights: &Rights, scope: &Scope) -> laravel::Result<Vec<Server>> {
+    let mut servers = Server::query()
         .filter(rights.servers())
-        .filter(Server::server_group_id.eq_if_some(group_id))
         .order_by(Server::name)
         .order_by(Server::id)
         .get()
-        .await
+        .await?;
+    servers.retain(|server| scope.covers(Some(server.id), server.server_group_id));
+
+    Ok(servers)
 }
 
 impl FleetRow {

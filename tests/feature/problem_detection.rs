@@ -9,6 +9,7 @@ use app::models::{
     ServerGroup, Severity, Source,
 };
 use app::monitoring::problem_detector;
+use app::support::scope::Scope;
 
 const GIBIBYTE: f64 = 1024.0 * 1024.0 * 1024.0;
 
@@ -206,7 +207,7 @@ async fn only_the_most_serious_rule_speaks_about_the_same_metric(app: Applicatio
 async fn a_rule_written_for_one_server_replaces_the_general_one_there(app: Application) -> laravel::Result<()> {
     let server = server_with_only(&app, rule_above(50.0)).await?;
     let other = Server::factory().create().await?;
-    create!(AlertRule::factory() { server: &server, threshold: 90.0 }).await?;
+    create!(AlertRule::factory() { scope: Scope::server(server.id), threshold: 90.0 }).await?;
 
     evaluate(&server, &[("cpu.usage", 80.0)]).await?;
     evaluate(&other, &[("cpu.usage", 80.0)]).await?;
@@ -220,7 +221,7 @@ async fn a_rule_written_for_one_server_replaces_the_general_one_there(app: Appli
 #[laravel::test]
 async fn a_disabled_exception_silences_the_general_rule_for_its_server(app: Application) -> laravel::Result<()> {
     let server = server_with_only(&app, rule_above(50.0)).await?;
-    create!(AlertRule::factory() { server: &server, is_enabled: false }).await?;
+    create!(AlertRule::factory() { scope: Scope::server(server.id), is_enabled: false }).await?;
 
     evaluate(&server, &[("cpu.usage", 80.0)]).await?;
 
@@ -278,7 +279,7 @@ async fn a_problem_whose_rule_no_longer_applies_is_closed(app: Application) -> l
     let server = server_with_only(&app, rule_above(50.0)).await?;
     evaluate(&server, &[("cpu.usage", 80.0)]).await?;
 
-    create!(AlertRule::factory() { server: &server, is_enabled: false }).await?;
+    create!(AlertRule::factory() { scope: Scope::server(server.id), is_enabled: false }).await?;
     evaluate(&server, &[("cpu.usage", 80.0)]).await?;
 
     assert_eq!(Problem::query().sole().await?.state, ProblemState::Resolved);
@@ -403,11 +404,11 @@ async fn the_narrowest_rule_speaks(app: Application) -> laravel::Result<()> {
     let grouped = create!(Server::factory() { server_group_id: group.id }).await?;
     let exception = create!(Server::factory() { server_group_id: group.id }).await?;
     let monitor = create!(Monitor::factory() { server_id: grouped.id }).await?;
-    create!(rule_above(70.0) { server_group_id: group.id }).await?;
-    create!(rule_above(90.0) { server_id: exception.id }).await?;
+    create!(rule_above(70.0) { scope: Scope::group(group.id) }).await?;
+    create!(rule_above(90.0) { scope: Scope::server(exception.id) }).await?;
     create!(AlertRule::factory() {
         metric: "probe.latency",
-        server_group_id: group.id,
+        scope: Scope::group(group.id),
     })
     .await?;
 

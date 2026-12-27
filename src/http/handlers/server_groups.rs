@@ -7,8 +7,10 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::http::handlers::server_maintenances::DURATIONS;
-use crate::models::{AlertRule, ScheduledCommand, Server, ServerGroup};
+use crate::models::{AlertRule, CustomMetric, ScheduledCommand, Server, ServerGroup};
+use crate::services::scope_cleaner;
 use crate::support::rights::Rights;
+use crate::support::scope::{Scope, Target};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -120,15 +122,9 @@ pub async fn destroy(group: ServerGroup) -> laravel::Result<Redirect> {
         group.name
     );
 
-    for rule in AlertRule::query()
-        .filter(AlertRule::server_group_id.eq(group.id))
-        .get()
-        .await?
-    {
-        rule.close_problems().await?;
-    }
-
+    let target = Target::Group(group.id);
     group.delete().await?;
+    scope_cleaner::forget(target).await?;
 
     Ok(redirect!(index).with("status", status))
 }
@@ -159,24 +155,17 @@ async fn form(group: Option<ServerGroup>, rights: &Rights) -> laravel::Result<Vi
         .filter(|server| id.is_some() && server.server_group_id == id);
     let member_count = members.clone().count();
     let silenced_count = members.filter(|server| server.is_in_maintenance()).count();
-    let rule_count = match id {
-        Some(id) => {
-            AlertRule::query()
-                .filter(AlertRule::server_group_id.eq(id))
-                .count()
-                .await?
-        }
-        None => 0,
-    };
-    let scheduled_count = match id {
-        Some(id) => {
-            ScheduledCommand::query()
-                .filter(ScheduledCommand::server_group_id.eq(id))
-                .count()
-                .await?
-        }
-        None => 0,
-    };
+    // What names other groups or servers too outlives this one.
+    let only = Scope::group(id.unwrap_or_default());
+    let rule_count = AlertRule::query().filter(AlertRule::scope.eq(&only)).count().await?;
+    let scheduled_count = ScheduledCommand::query()
+        .filter(ScheduledCommand::scope.eq(&only))
+        .count()
+        .await?;
+    let metric_count = CustomMetric::query()
+        .filter(CustomMetric::scope.eq(&only))
+        .count()
+        .await?;
     let servers: Vec<_> = servers
         .into_iter()
         .map(|server| Candidate {
@@ -192,6 +181,6 @@ async fn form(group: Option<ServerGroup>, rights: &Rights) -> laravel::Result<Vi
 
     Ok(view(
         "server-groups.form",
-        data! { group, servers, member_count, silenced_count, rule_count, scheduled_count, durations => DURATIONS },
+        data! { group, servers, member_count, silenced_count, rule_count, scheduled_count, metric_count, durations => DURATIONS },
     ))
 }

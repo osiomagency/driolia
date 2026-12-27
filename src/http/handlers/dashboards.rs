@@ -8,12 +8,12 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::http::pages::custom_dashboard::{DashboardReader, PanelDraft, PanelView};
-use crate::models::{Dashboard, DashboardPanel, PanelKind, Server, User};
+use crate::models::{Dashboard, DashboardPanel, Server, User};
 use crate::services::dashboard_templates::Template;
 use crate::support::grid::Cell;
 use crate::support::period::Period;
 use crate::support::rights::Rights;
-use crate::support::scope::{self, Scope};
+use crate::support::scope::{self, Scope, ScopeNames};
 use crate::support::time_range::TimeRange;
 
 #[laravel::input]
@@ -69,6 +69,9 @@ struct Card {
 #[derive(Serialize)]
 struct PlacedPanel {
     cell: Cell,
+    /// The servers it keeps to itself, None when it follows the choice at the top of the page.
+    own_servers: Option<String>,
+    shows_servers: bool,
     #[serde(flatten)]
     view: PanelView,
 }
@@ -132,25 +135,35 @@ pub async fn show(
     let is_editing = may_change && shown.edit.is_some();
     let range = shown.range.unwrap_or(dashboard.range);
     let period = Period::new(range, shown.from, shown.to);
+    // While it is being changed, what is on screen is what is saved.
     let scope = shown
         .scope
         .as_deref()
+        .filter(|_| !is_editing)
         .and_then(Scope::parse)
-        .unwrap_or(Scope::Everything);
+        .unwrap_or_else(|| dashboard.scope.clone());
 
     // From top to bottom: the order they are read in, and the one of the phones.
     let panels = panels_of(&dashboard).await?;
     let drafts: Vec<_> = panels.iter().map(PanelDraft::from).collect();
-    let reader = DashboardReader::read(&rights, &drafts, scope, period).await?;
+    let reader = DashboardReader::read(&rights, &drafts, scope.clone(), period).await?;
     let is_filterable = panels
         .iter()
-        .any(|panel| panel.settings.scope.is_none() && panel.kind != PanelKind::Text);
+        .any(|panel| panel.settings.scope.is_none() && panel.shows_servers());
+    let names = ScopeNames::load_for(&rights).await?;
     let has_servers = Server::query().filter(rights.servers()).exists().await?;
     let placed: Vec<_> = panels
         .iter()
         .zip(&drafts)
         .map(|(panel, draft)| PlacedPanel {
             cell: panel.cell(),
+            own_servers: panel
+                .settings
+                .scope
+                .as_deref()
+                .and_then(Scope::parse)
+                .map(|scope| names.describe(&scope)),
+            shows_servers: panel.shows_servers(),
             view: reader.draw(draft),
         })
         .collect();
@@ -158,7 +171,6 @@ pub async fn show(
     Ok(view(
         "dashboards.show",
         data! {
-            dashboard,
             panels => placed,
             range,
             // The switch then shows that none of the usual periods is on screen.
@@ -166,12 +178,20 @@ pub async fn show(
             period => reader.labels(),
             is_live => period.is_live(),
             scope => scope.value(),
+            // Another choice than the one it opens on.
+            is_other_scope => scope != dashboard.scope,
             scopes => scope::choices(&rights).await?,
             is_filterable => is_filterable && has_servers,
+            changeable => has_servers && panels.iter().any(DashboardPanel::shows_servers),
+            own_count => panels
+                .iter()
+                .filter(|panel| panel.shows_servers() && panel.settings.scope.is_some())
+                .count(),
             is_editing,
             may_change,
             is_own => dashboard.user_id == Some(user.id),
             is_full => panels.len() >= DashboardPanel::MAX_PER_DASHBOARD,
+            dashboard,
         },
     ))
 }

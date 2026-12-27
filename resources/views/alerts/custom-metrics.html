@@ -29,7 +29,7 @@
             <li class="group relative grid items-center gap-x-4 gap-y-0.5 px-5 py-3 transition-colors hover:bg-sunken/60 {{ columns }}">
                 <a href="{{ route("custom_metrics::edit", metric.id) }}" class="min-w-0 font-medium after:absolute after:inset-0">{{ metric.name }}</a>
                 <code class="truncate font-mono text-xs text-ink-2">{{ metric.command }}</code>
-                <span class="truncate text-xs text-ink-3">{{ metric.server_name or "tous les serveurs" }}</span>
+                <span class="truncate text-xs text-ink-3">{{ metric.scope_name or "tous les serveurs" }}</span>
                 {{ ui.icon("chevron-right", attrs={"class": "text-ink-3 transition-transform group-hover:translate-x-0.5 max-md:hidden"}) }}
             </li>
             {% endfor %}

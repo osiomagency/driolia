@@ -60,7 +60,7 @@ Et aussi :
 
 - **Partager** : des comptes et des rôles sur mesure, limités à certains groupes de serveurs. Près de 90 commandes dangereuses (`rm`, `mkfs`, `reboot`…) sont bloquées au départ, et chaque rôle a sa liste. Sans la permission « Lancer des commandes en root », tout tourne en plus sous un compte sans droits.
 - **Protéger les comptes** : clés d'accès (passkeys), codes à usage unique et, si tu le règles, GitHub ou Google.
-- **Tableaux de bord** : compose tes propres pages avec des courbes, des jauges et des listes, à déplacer à la souris et à partager.
+- **Tableaux de bord** : compose tes propres pages avec des courbes, des jauges et des listes, à déplacer à la souris et à partager. Les serveurs de tous les panneaux se changent en une fois.
 - **Brancher ailleurs** : une API en lecture, documentée dans le panel, et [une source de données pour Grafana](grafana/INSTALLATION.md).
 
 <sub>Les serveurs et les adresses des captures sont fictifs.</sub>

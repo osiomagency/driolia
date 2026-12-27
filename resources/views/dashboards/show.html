@@ -4,7 +4,7 @@
 {% set main_width = "max-w-[120rem]" %}
 
 {% block content %}
-{% set here = route("dashboards::show", dashboard.id, scope=scope, edit="1") if is_editing else route("dashboards::show", dashboard.id, scope=scope) %}
+{% set here = route("dashboards::show", dashboard.id, edit="1") if is_editing else route("dashboards::show", dashboard.id, scope=scope) %}
 
 {# On a small screen the panels follow one another, and have no place to be moved to. #}
 {% set hint %}<span class="max-lg:hidden">Glisse un panneau par son titre pour le déplacer, par son coin pour l'agrandir. Tout s'enregistre au fur et à mesure.</span><span class="lg:hidden">Pour déplacer les panneaux, ouvre ce tableau sur un écran plus large.</span>{% endset %}
@@ -13,7 +13,7 @@
 {% if is_editing %}
 <a href="{{ route("dashboards::edit", dashboard.id) }}" class="btn">{{ ui.icon("settings") }} Réglages</a>
 {% if not is_full %}<a href="{{ route("dashboard_panels::create", dashboard.id) }}" class="btn">{{ ui.icon("plus") }} Ajouter un panneau</a>{% endif %}
-<a href="{{ route("dashboards::show", dashboard.id, range=range, scope=scope) }}" class="btn btn-primary">Terminer</a>
+<a href="{{ route("dashboards::show", dashboard.id, range=range) }}" class="btn btn-primary">Terminer</a>
 {% else %}
 {% if panels %}<button type="button" class="btn" data-fullscreen="#dashboard-stage" hidden>{{ ui.icon("expand") }} Plein écran</button>{% endif %}
 {% if not is_own %}
@@ -22,12 +22,16 @@
     <button type="submit" class="btn">{{ ui.icon("copy") }} Dupliquer</button>
 </form>
 {% endif %}
-{% if may_change %}<a href="{{ route("dashboards::show", dashboard.id, range=range, scope=scope, edit="1") }}" class="btn btn-primary">{{ ui.icon("pencil") }} Modifier</a>{% endif %}
+{% if may_change %}<a href="{{ route("dashboards::show", dashboard.id, range=range, edit="1") }}" class="btn btn-primary">{{ ui.icon("pencil") }} Modifier</a>{% endif %}
 {% endif %}
 {% endcall %}
 
 {% if is_editing and is_full %}
 {% call ui.alert("info") %}Ce tableau est plein. Retire un panneau pour en ajouter un autre, ou crée un deuxième tableau.{% endcall %}
+{% endif %}
+
+{% if error("panels") or error("panel_scope") or error("scope") %}
+{% call ui.alert("bad") %}{{ error("panels") or error("panel_scope") or error("scope") }}{% endcall %}
 {% endif %}
 
 {% if not panels %}
@@ -37,20 +41,30 @@
 {% else %}
 <div id="dashboard-stage" class="flex flex-col gap-4 [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-canvas [&:fullscreen]:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        {% if is_filterable %}
-        <form method="GET" class="w-full sm:w-64">
-            {% if current_range %}<input type="hidden" name="range" value="{{ range }}">{% endif %}
-            {% if is_editing %}<input type="hidden" name="edit" value="1">{% endif %}
-            <label for="scope" class="sr-only">Serveurs affichés</label>
-            <select id="scope" name="scope" class="input font-medium" data-submit-on-change>
-                <option value="all">Tous les serveurs</option>
-                {% for group in scopes %}
-                <optgroup label="{{ group.label }}">
-                    {% for option in group.options %}<option value="{{ option[0] }}"{{ " selected" if option[0] == scope }}>{{ option[1] }}</option>{% endfor %}
-                </optgroup>
-                {% endfor %}
-            </select>
-        </form>
+        {% if is_editing and changeable %}
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <form method="POST" action="{{ route("dashboard_scopes::update", dashboard.id) }}" class="w-full sm:w-64">
+                {{ ui.form_fields("PUT") }}
+                <input type="hidden" name="edit" value="1">
+                {{ ui.scope_picker("scope", "Serveurs du tableau", groups=scopes, value=scope, compact=true, submits=true) }}
+            </form>
+            <button type="button" class="btn" data-open-dialog="#panel-scopes">{{ ui.icon("server") }} Serveurs des panneaux</button>
+            {% if own_count %}<p class="text-xs text-ink-3">{{ own_count }} {{ "panneaux gardent leurs propres serveurs" if own_count > 1 else "panneau garde ses propres serveurs" }}.</p>{% endif %}
+        </div>
+        {% elif is_filterable %}
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <form method="GET" class="w-full sm:w-64">
+                {% if current_range %}<input type="hidden" name="range" value="{{ range }}">{% endif %}
+                {{ ui.scope_picker("scope", "Serveurs affichés", groups=scopes, value=scope, compact=true, submits=true) }}
+            </form>
+            {% if is_other_scope and may_change %}
+            <form method="POST" action="{{ route("dashboard_scopes::update", dashboard.id) }}">
+                {{ ui.form_fields("PUT") }}
+                <input type="hidden" name="scope" value="{{ scope }}">
+                <button type="submit" class="btn btn-ghost" title="Ouvrir ce tableau sur ces serveurs, pour tout le monde">Garder ce choix</button>
+            </form>
+            {% endif %}
+        </div>
         {% endif %}
         <div class="ml-auto flex flex-wrap items-center gap-3">
             {% if not is_live %}
@@ -75,6 +89,37 @@
     </div>
     {% if is_editing %}<p class="sr-only" role="status" data-layout-status></p>{% endif %}
 </div>
+{% if is_editing and changeable %}
+<dialog id="panel-scopes" class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-panel border border-line bg-surface p-0 text-ink shadow-float" aria-labelledby="panel-scopes-title">
+    <form method="POST" action="{{ route("dashboard_panel_scopes::update", dashboard.id) }}" class="flex flex-col gap-4 p-5">
+        {{ ui.form_fields("PUT") }}
+        <div>
+            <h2 id="panel-scopes-title" class="section-title">Serveurs des panneaux</h2>
+            <p class="mt-1 text-pretty text-ink-2">Change les serveurs de plusieurs panneaux en une fois.</p>
+        </div>
+        {{ ui.scope_picker("panel_scope", "Montrer", groups=scopes, exclusive=[["dashboard", "Ceux choisis en haut du tableau"], ["all", "Toujours tous les serveurs"]], value="dashboard") }}
+        <fieldset class="min-w-0" data-tick-group>
+            <legend class="float-left text-sm font-medium">Panneaux à changer</legend>
+            <div class="flex justify-end">
+                <button type="button" class="link text-xs" data-tick-all aria-label="Tout cocher : panneaux">Tout cocher</button>
+            </div>
+            <div class="mt-1.5 grid max-h-72 gap-0.5 overflow-y-auto rounded-control border border-line p-1.5">
+                {% for panel in panels if panel.shows_servers %}
+                <label class="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 transition-colors hover:bg-sunken has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent pointer-coarse:min-h-11">
+                    <input type="checkbox" name="panels[]" value="{{ panel.cell.id }}" class="checkbox outline-none" checked>
+                    <span class="min-w-0 flex-1 truncate" title="{{ panel.title }}">{{ panel.title }}</span>
+                    <span class="max-w-40 shrink-0 truncate text-xs text-ink-3">{{ panel.own_servers or "Comme le tableau" }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <div class="flex justify-end gap-2">
+            <button type="button" class="btn btn-ghost" data-close-dialog>Annuler</button>
+            <button type="submit" class="btn btn-primary">Changer les panneaux</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 {% endif %}
 {{ vite("resources/js/dashboard.js") }}
 {% endblock %}

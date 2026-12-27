@@ -207,11 +207,17 @@
         @apply h-9 w-full rounded-control border border-line-strong bg-surface px-3 text-sm text-ink shadow-control transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/20 focus:outline-none pointer-coarse:h-11 pointer-coarse:text-base;
     }
 
-    select.input {
+    select.input,
+    .input-select {
         @apply cursor-pointer appearance-none bg-no-repeat pr-9 text-ellipsis;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8496' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         background-position: right 0.625rem center;
         background-size: 1rem;
+    }
+
+    /* Placed under its button by app.js. */
+    .scope-menu {
+        @apply fixed inset-auto m-0 max-h-96 w-72 flex-col overflow-hidden rounded-panel border border-line bg-surface p-0 text-sm text-ink shadow-float open:flex;
     }
 
     textarea.input {

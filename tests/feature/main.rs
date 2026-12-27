@@ -41,6 +41,7 @@ mod role_permissions;
 mod role_scope;
 mod roles;
 mod scheduled_commands;
+mod scopes;
 mod security_audit;
 mod server_checks;
 mod server_connect;

@@ -3,6 +3,7 @@ use laravel::testing::prelude::*;
 
 use app::http::handlers::alert_rules;
 use app::models::{AlertOperator, AlertRule, CustomMetric, Problem, ProblemState, Server, ServerGroup, Severity, User};
+use app::support::scope::Scope;
 
 /// What the form sends when every field is right and the rule stays on.
 fn form(name: &str) -> Vec<(&str, &str)> {
@@ -67,7 +68,7 @@ async fn a_rule_can_be_added_for_one_server(app: Application) -> laravel::Result
         .await?;
     assert_eq!(
         (
-            rule.server_id,
+            rule.scope,
             rule.operator,
             rule.threshold,
             rule.for_minutes,
@@ -75,7 +76,7 @@ async fn a_rule_can_be_added_for_one_server(app: Application) -> laravel::Result
             rule.is_enabled
         ),
         (
-            Some(server.id),
+            Scope::server(server.id),
             AlertOperator::Above,
             62.5,
             10,
@@ -159,7 +160,7 @@ async fn the_form_offers_the_custom_metrics_and_the_asked_server(app: Applicatio
         .assert_ok()
         .assert_see_html(&format!("value=\"{}\"", metric.metric_key()))
         .assert_see("Commandes du jour (nombre)")
-        .assert_see_html(&format!("<option value=\"server:{}\" selected>", server.id));
+        .assert_see_html(&format!("name=\"scope\" value=\"server:{}\"", server.id));
 
     Ok(())
 }
@@ -255,7 +256,7 @@ async fn a_rule_can_be_added_for_a_group(app: Application) -> laravel::Result<()
         .filter(AlertRule::name.eq("Seuil strict"))
         .sole()
         .await?;
-    assert_eq!((rule.server_id, rule.server_group_id), (None, Some(group.id)));
+    assert_eq!(rule.scope, Scope::group(group.id));
     app.get("/alert-rules")
         .acting_as(&user)
         .await
@@ -263,7 +264,8 @@ async fn a_rule_can_be_added_for_a_group(app: Application) -> laravel::Result<()
     app.get(format!("/alert-rules/{}/edit", rule.id))
         .acting_as(&user)
         .await
-        .assert_see_html(&format!(r#"<option value="{scope}" selected>Production</option>"#));
+        .assert_see_html(&format!(r#"<input type="hidden" name="scope" value="{scope}""#))
+        .assert_see("Production");
 
     Ok(())
 }

@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -6,14 +7,16 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::config::panel::Panel;
-use crate::models::{Problem, ProblemState, Server, Severity, User};
+use crate::models::{Problem, ProblemState, Severity, User};
 use crate::support::problem_line::ProblemLine;
 use crate::support::rights::Rights;
+use crate::support::scope::{self, Scope};
 
 #[laravel::query]
 pub struct Filters {
     state: Option<ProblemState>,
-    server: Option<i64>,
+    /// `Scope::value()`, or the id of a single server.
+    server: Option<String>,
 }
 
 #[laravel::input]
@@ -40,11 +43,37 @@ pub async fn index(rights: Rights, Query(filters): Query<Filters>) -> laravel::R
     } else {
         ProblemState::Open
     };
+    let scope = filters
+        .server
+        .as_deref()
+        .and_then(|text| text.parse().ok().map(Scope::server).or_else(|| Scope::parse(text)))
+        .filter(|scope| !scope.is_everything());
+    let shown: Option<Vec<i64>> = match &scope {
+        Some(scope) => {
+            let servers: Vec<(i64, Option<i64>)> = db::table("servers")
+                .select(["id", "server_group_id"])
+                .filter(rights.servers())
+                .get()
+                .await?;
+
+            Some(
+                servers
+                    .into_iter()
+                    .filter(|(id, group_id)| scope.covers(Some(*id), *group_id))
+                    .map(|(id, _)| id)
+                    .collect(),
+            )
+        }
+        None => None,
+    };
     let problems = Problem::query()
         .with((Problem::server, Problem::monitor, Problem::acknowledger))
         .filter(rights.problems())
         .filter(Problem::state.eq(state))
-        .filter(Problem::server_id.eq_if_some(filters.server));
+        .filter(match &shown {
+            Some(ids) => Problem::server_id.is_in(ids.iter().copied()),
+            None => rights.problems(),
+        });
     let problems = if is_resolved {
         problems.latest(Problem::resolved_at)
     } else {
@@ -70,21 +99,13 @@ pub async fn index(rights: Rights, Query(filters): Query<Filters>) -> laravel::R
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;
-    let servers: Vec<_> = Server::query()
-        .filter(rights.servers())
-        .order_by(Server::name)
-        .get()
-        .await?
-        .into_iter()
-        .map(|server| (server.id, server.name))
-        .collect();
 
     Ok(view(
         "problems.index",
         data! {
             state,
-            server_id => filters.server,
-            servers,
+            scope => scope.map(|scope| scope.value()),
+            scopes => scope::choices(&rights).await?,
             problems,
             page => page.current_page(),
             last_page => page.last_page(),

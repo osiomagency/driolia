@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::List;
+use super::{List, Targets};
 use crate::models::{AlertOperator, AlertRule, Severity};
 use crate::support::rights::Rights;
 
@@ -14,9 +14,8 @@ pub struct RuleItem {
     threshold: f64,
     for_minutes: i64,
     severity: Severity,
-    /// None with no group either: every server.
-    server_id: Option<i64>,
-    server_group_id: Option<i64>,
+    #[serde(flatten)]
+    targets: Targets,
     is_enabled: bool,
 }
 
@@ -35,8 +34,7 @@ pub async fn index(rights: Rights) -> laravel::Result<Json<List<RuleItem>>> {
         threshold: rule.threshold,
         for_minutes: rule.for_minutes,
         severity: rule.severity,
-        server_id: rule.server_id,
-        server_group_id: rule.server_group_id,
+        targets: Targets::of(&rule.scope),
         is_enabled: rule.is_enabled,
     })))
 }

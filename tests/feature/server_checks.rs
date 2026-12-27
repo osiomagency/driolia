@@ -8,6 +8,7 @@ use app::models::{CustomMetric, MetricSample, Problem, Reading, Readings, Resolu
 use app::monitoring::sample_recorder;
 use app::services::server_monitor;
 use app::services::ssh::{CommandResult, ServerConnectionError};
+use app::support::scope::Scope;
 use app::testing::{FakeServerConnector, fake_ssh};
 
 const PROBE: &str = include_str!("../fixtures/probe-output.txt");
@@ -316,8 +317,8 @@ async fn only_reads_the_custom_metrics_of_the_server(app: Application) -> larave
     let mut server = Server::factory().create().await?;
     let other = Server::factory().create().await?;
     create!(CustomMetric::factory() { command: "echo everywhere" }).await?;
-    create!(CustomMetric::factory() { server: &server, command: "echo here" }).await?;
-    create!(CustomMetric::factory() { server: &other, command: "echo elsewhere" }).await?;
+    create!(CustomMetric::factory() { scope: Scope::server(server.id), command: "echo here" }).await?;
+    create!(CustomMetric::factory() { scope: Scope::server(other.id), command: "echo elsewhere" }).await?;
 
     server_monitor::check(&mut server).await?;
 

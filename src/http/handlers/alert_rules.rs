@@ -8,7 +8,7 @@ use crate::models::{AlertOperator, AlertRule, Severity};
 use crate::monitoring::metric_catalog::MetricCatalog;
 use crate::support::format;
 use crate::support::rights::Rights;
-use crate::support::scope::{self, KnownScope, Scope};
+use crate::support::scope::{self, KnownScope, Scope, ScopeNames};
 use crate::support::units::Unit;
 
 struct KnownMetric;
@@ -79,8 +79,8 @@ impl AlertRuleForm {
             invalid!(scope => "Choisis à quoi la règle s'applique.");
         };
 
-        if !rights.reaches(scope).await? {
-            invalid!(scope => scope::out_of_reach(scope));
+        if !rights.reaches(&scope).await? {
+            invalid!(scope => scope::out_of_reach(&scope));
         }
 
         Ok(scope)
@@ -133,8 +133,8 @@ struct RuleFields {
 
 pub async fn index(rights: Rights) -> laravel::Result<View> {
     let catalog = MetricCatalog::of(&rights).await?;
+    let names = ScopeNames::load_for(&rights).await?;
     let rules = AlertRule::query()
-        .with((AlertRule::server, AlertRule::server_group))
         .filter(rights.alert_rules())
         .order_by(AlertRule::id)
         .get()
@@ -157,11 +157,7 @@ pub async fn index(rights: Rights) -> laravel::Result<View> {
             id: rule.id,
             severity: rule.severity,
             condition,
-            scope_name: match rule.scope() {
-                Scope::Everything => None,
-                Scope::Group(_) => rule.server_group.as_ref().map(|group| format!("Groupe {}", group.name)),
-                Scope::Server(_) => rule.server.as_ref().map(|server| server.name.clone()),
-            },
+            scope_name: (!rule.scope.is_everything()).then(|| names.describe(&rule.scope)),
             is_enabled: rule.is_enabled,
             name: rule.name,
         };
@@ -187,7 +183,7 @@ pub async fn create(rights: Rights, Query(query): Query<NewRule>) -> laravel::Re
         threshold: None,
         for_minutes: 5,
         severity: Severity::Warning,
-        scope: Scope::new(query.server, None).value(),
+        scope: query.server.map_or_else(Scope::everything, Scope::server).value(),
         is_enabled: true,
     };
 
@@ -200,8 +196,7 @@ pub async fn store(rights: Rights, Valid(input): Valid<AlertRuleForm>) -> larave
     input.check_metric(&rights).await?;
     let rule = create!(AlertRule {
         threshold,
-        server_id: scope.server_id(),
-        server_group_id: scope.server_group_id(),
+        scope,
         ..input
     })
     .await?;
@@ -212,7 +207,7 @@ pub async fn store(rights: Rights, Valid(input): Valid<AlertRuleForm>) -> larave
 pub async fn edit(rule: AlertRule, rights: Rights) -> laravel::Result<View> {
     let fields = RuleFields {
         id: Some(rule.id),
-        scope: rule.scope().value(),
+        scope: rule.scope.value(),
         name: Some(rule.name),
         metric: rule.metric,
         operator: rule.operator,
@@ -235,8 +230,7 @@ pub async fn update(
     input.check_metric(&rights).await?;
     update!(rule {
         threshold,
-        server_id: scope.server_id(),
-        server_group_id: scope.server_group_id(),
+        scope,
         ..input
     })
     .await?;

@@ -692,3 +692,133 @@ async fn the_shared_dashboards_outlive_their_author(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_servers_of_a_dashboard_are_kept(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let quiet = server_at("calme", 10.0).await?;
+    let busy = server_at("charge", 90.0).await?;
+    server_at("ailleurs", 50.0).await?;
+    let dashboard = create!(Dashboard::factory() { user_id: user.id }).await?;
+    create!(DashboardPanel::factory() { dashboard_id: dashboard.id, kind: PanelKind::Bars }).await?;
+    let page = format!("/dashboards/{}", dashboard.id);
+    let both = format!("server:{},server:{}", quiet.id, busy.id);
+
+    app.get(format!("{page}?scope={both}"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("90 %")
+        .assert_dont_see("50 %")
+        .assert_see("Garder ce choix");
+    app.put(format!("{page}/scope"))
+        .acting_as(&user)
+        .form([("scope", both.as_str())])
+        .await
+        .assert_session_has("status", "Ce tableau s'ouvrira sur ces serveurs.");
+    app.get(&page)
+        .acting_as(&user)
+        .await
+        .assert_see("10 %")
+        .assert_see("90 %")
+        .assert_dont_see("50 %")
+        .assert_dont_see("Garder ce choix");
+
+    for scope in ["", "server:999999"] {
+        app.put(format!("{page}/scope"))
+            .acting_as(&user)
+            .form([("scope", scope)])
+            .await
+            .assert_invalid(&["scope"]);
+    }
+
+    app.put(format!("{page}/scope"))
+        .acting_as(&User::factory().create().await?)
+        .form([("scope", "all")])
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn several_panels_change_servers_at_once(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let old = server_at("ancien", 10.0).await?;
+    let new = server_at("nouveau", 90.0).await?;
+    let dashboard = create!(Dashboard::factory() { user_id: user.id }).await?;
+    let own = |settings: PanelSettings| PanelSettings {
+        scope: Some(format!("server:{}", old.id)),
+        ..settings
+    };
+    let mut panels = Vec::new();
+
+    for (index, metric) in ["cpu.usage", "memory.used_percent", "cpu.usage"]
+        .into_iter()
+        .enumerate()
+    {
+        panels.push(
+            create!(DashboardPanel::factory() {
+                dashboard_id: dashboard.id,
+                settings: own(showing(metric)),
+                y: index as i64 * 4,
+            })
+            .await?,
+        );
+    }
+
+    let elsewhere = create!(DashboardPanel::factory() { settings: own(showing("cpu.usage")) }).await?;
+    let url = format!("/dashboards/{}/panel-scopes", dashboard.id);
+    let scopes = async || -> laravel::Result<Vec<Option<String>>> {
+        Ok(DashboardPanel::query()
+            .order_by(DashboardPanel::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|panel| panel.settings.scope)
+            .collect())
+    };
+    let before = own(PanelSettings::default()).scope;
+    let after = Some(format!("server:{},server:{}", old.id, new.id));
+
+    app.put(&url)
+        .acting_as(&user)
+        .form([
+            ("panel_scope", after.clone().unwrap()),
+            ("panels[]", panels[0].id.to_string()),
+            ("panels[]", panels[1].id.to_string()),
+            ("panels[]", elsewhere.id.to_string()),
+        ])
+        .await
+        .assert_session_has("status", "2 panneaux changés.");
+    assert_eq!(scopes().await?, [after.clone(), after, before.clone(), before.clone()]);
+
+    let everyone = panels.iter().map(|panel| ("panels[]", panel.id.to_string()));
+    app.put(&url)
+        .acting_as(&user)
+        .form(
+            [("panel_scope", "dashboard".to_owned())]
+                .into_iter()
+                .chain(everyone)
+                .collect::<Vec<_>>(),
+        )
+        .await
+        .assert_session_has(
+            "status",
+            "3 panneaux changés : le choix en haut du tableau s'y applique.",
+        );
+    assert_eq!(scopes().await?, [None, None, None, before]);
+
+    app.put(&url)
+        .acting_as(&user)
+        .form([("panel_scope", "all")])
+        .await
+        .assert_invalid(&["panels"]);
+    app.put(&url)
+        .acting_as(&user)
+        .form([("panel_scope", "server:999999"), ("panels[]", "1")])
+        .await
+        .assert_invalid(&["panel_scope"]);
+
+    Ok(())
+}

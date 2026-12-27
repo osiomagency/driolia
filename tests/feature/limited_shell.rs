@@ -112,7 +112,12 @@ async fn a_custom_metric_has_the_rights_of_who_wrote_it(app: Application) -> lar
     for (user, is_limited) in [(&limited, true), (&admin, false)] {
         app.post("/custom-metrics")
             .acting_as(user)
-            .form([("name", "Fichiers"), ("command", "ls / | wc -l"), ("unit", "count")])
+            .form([
+                ("name", "Fichiers"),
+                ("command", "ls / | wc -l"),
+                ("unit", "count"),
+                ("scope", "all"),
+            ])
             .await
             .assert_valid(&[]);
 

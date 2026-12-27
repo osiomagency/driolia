@@ -1,11 +1,11 @@
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::config::panel::Panel;
-use crate::models::{Server, ServerGroup};
+use crate::models::Server;
 use crate::services::command_guard::CommandLimits;
 use crate::support::scope::Scope;
 
@@ -42,14 +42,14 @@ pub const WEEKDAYS: [(i64, &str); 7] = [
     (7, "dimanche"),
 ];
 
-/// A command the panel runs by itself, at a regular time, on a server, a group or every server.
+/// A command the panel runs by itself, at a regular time, on every server or on some of them.
 #[model]
 pub struct ScheduledCommand {
     pub id: i64,
     pub name: String,
     pub command: String,
-    pub server_id: Option<i64>,
-    pub server_group_id: Option<i64>,
+    #[default]
+    pub scope: Scope,
     pub user_id: Option<i64>,
     /// Whether it runs without the rights to change the server, see `limited_shell`.
     #[default]
@@ -71,11 +71,6 @@ pub struct ScheduledCommand {
     pub last_run_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub server: BelongsTo<Option<Server>>,
-    #[belongs_to]
-    pub server_group: BelongsTo<Option<ServerGroup>>,
 }
 
 impl ScheduledCommand {
@@ -84,10 +79,6 @@ impl ScheduledCommand {
             is_limited: self.is_limited,
             blocked: self.blocked_commands.to_vec(),
         }
-    }
-
-    pub fn scope(&self) -> Scope {
-        Scope::new(self.server_id, self.server_group_id)
     }
 
     pub fn schedule(&self) -> Schedule<'_> {
@@ -101,14 +92,13 @@ impl ScheduledCommand {
 
     /// The servers it runs on: those that were connected at least once and accept commands.
     pub async fn targets(&self) -> laravel::Result<Vec<Server>> {
-        let scope = self.scope();
         let mut servers = Server::query()
             .filter(Server::last_seen_at.is_not_null())
             .order_by(Server::name)
             .get()
             .await?;
         servers.retain(|server| {
-            server.connection.accepts_commands() && scope.covers(Some(server.id), server.server_group_id)
+            server.connection.accepts_commands() && self.scope.covers(Some(server.id), server.server_group_id)
         });
 
         Ok(servers)

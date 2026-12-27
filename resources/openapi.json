@@ -4271,6 +4271,9 @@
                     "id",
                     "name",
                     "command",
+                    "every_server",
+                    "server_ids",
+                    "server_group_ids",
                     "server_id",
                     "server_group_id",
                     "frequency",
@@ -4297,20 +4300,45 @@
                         "description": "La commande.",
                         "example": "apt-get clean"
                     },
+                    "every_server": {
+                        "type": "boolean",
+                        "description": "Vrai pour tous les serveurs.",
+                        "example": false
+                    },
+                    "server_ids": {
+                        "type": "array",
+                        "description": "Les serveurs visés.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": [
+                            1,
+                            2
+                        ]
+                    },
+                    "server_group_ids": {
+                        "type": "array",
+                        "description": "Les groupes visés : tous leurs serveurs, présents et à venir.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": []
+                    },
                     "server_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Serveur visé. Null, avec un groupe null aussi, pour tous les serveurs."
+                        "description": "Le serveur visé quand il n'y en a qu'un. Lis plutôt server_ids.",
+                        "deprecated": true
                     },
                     "server_group_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Groupe visé.",
-                        "example": 1
+                        "description": "Le groupe visé quand il n'y en a qu'un. Lis plutôt server_group_ids.",
+                        "deprecated": true
                     },
                     "frequency": {
                         "type": "string",
@@ -4377,6 +4405,9 @@
                     "threshold",
                     "for_minutes",
                     "severity",
+                    "every_server",
+                    "server_ids",
+                    "server_group_ids",
                     "server_id",
                     "server_group_id",
                     "is_enabled"
@@ -4413,19 +4444,45 @@
                     "severity": {
                         "$ref": "#/components/schemas/Severity"
                     },
+                    "every_server": {
+                        "type": "boolean",
+                        "description": "Vrai pour tous les serveurs.",
+                        "example": false
+                    },
+                    "server_ids": {
+                        "type": "array",
+                        "description": "Les serveurs visés.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": [
+                            1,
+                            2
+                        ]
+                    },
+                    "server_group_ids": {
+                        "type": "array",
+                        "description": "Les groupes visés : tous leurs serveurs, présents et à venir.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": []
+                    },
                     "server_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Serveur visé. Null, avec un groupe null aussi, pour tous les serveurs."
+                        "description": "Le serveur visé quand il n'y en a qu'un. Lis plutôt server_ids.",
+                        "deprecated": true
                     },
                     "server_group_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Groupe visé."
+                        "description": "Le groupe visé quand il n'y en a qu'un. Lis plutôt server_group_ids.",
+                        "deprecated": true
                     },
                     "is_enabled": {
                         "type": "boolean",
@@ -4442,7 +4499,11 @@
                     "name",
                     "command",
                     "unit",
-                    "server_id"
+                    "every_server",
+                    "server_ids",
+                    "server_group_ids",
+                    "server_id",
+                    "server_group_id"
                 ],
                 "properties": {
                     "id": {
@@ -4468,12 +4529,45 @@
                     "unit": {
                         "$ref": "#/components/schemas/Unit"
                     },
+                    "every_server": {
+                        "type": "boolean",
+                        "description": "Vrai pour tous les serveurs.",
+                        "example": false
+                    },
+                    "server_ids": {
+                        "type": "array",
+                        "description": "Les serveurs visés.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": [
+                            1,
+                            2
+                        ]
+                    },
+                    "server_group_ids": {
+                        "type": "array",
+                        "description": "Les groupes visés : tous leurs serveurs, présents et à venir.",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": []
+                    },
                     "server_id": {
                         "type": [
                             "integer",
                             "null"
                         ],
-                        "description": "Serveur visé. Null pour tous."
+                        "description": "Le serveur visé quand il n'y en a qu'un. Lis plutôt server_ids.",
+                        "deprecated": true
+                    },
+                    "server_group_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Le groupe visé quand il n'y en a qu'un. Lis plutôt server_group_ids.",
+                        "deprecated": true
                     }
                 }
             },

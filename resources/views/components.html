@@ -178,6 +178,65 @@
 </div>
 {% endmacro %}
 
+{# Several groups and servers at once: see setUpScopePickers() in app.js. `exclusive` lists the [value, label] pairs that
+   go alone, "all" for example, and `groups` is scope::choices(). What is sent is "all" or "group:3,server:7". #}
+{% macro scope_picker(name, label, groups=[], exclusive=[["all", "Tous les serveurs"]], value=none, hint=none, id=none, compact=false, submits=false, attrs={}) %}
+{% set field_id = id or name %}
+{% set selected = old(name, value) %}
+{% set chosen = (selected or "")|string|split(",") %}
+{% set message = error(name) %}
+{% set found = namespace(names=[], count=0) %}
+{% for option in exclusive %}{% if option[0] in chosen %}{% set found.names = found.names + [option[1]] %}{% endif %}{% endfor %}
+{% for group in groups %}{% for option in group.options %}{% set found.count = found.count + 1 %}{% if option[0] in chosen %}{% set found.names = found.names + [option[1]] %}{% endif %}{% endfor %}{% endfor %}
+{% set option_class = "flex min-h-8 min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1 text-ink-2 transition-colors hover:bg-sunken has-checked:font-medium has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent pointer-coarse:min-h-11" %}
+<div {{ attributes(attrs).merge({"data-scope-picker": true, "data-submits": submits}, class="flex min-w-0 flex-col gap-1.5") }}>
+    <span id="{{ field_id }}-label" class="{{ "sr-only" if compact else "text-sm font-medium" }}">{{ label }}</span>
+    <input type="hidden" name="{{ name }}" value="{{ selected or "" }}" autocomplete="off">
+    <button {{ attributes({
+        "type": "button",
+        "id": field_id,
+        "popovertarget": field_id ~ "-menu",
+        "aria-haspopup": "dialog",
+        "aria-labelledby": field_id ~ "-label " ~ field_id ~ "-summary",
+        "aria-invalid": "true" if message else none,
+        "aria-describedby": (field_id ~ "-help") if message or hint else none,
+    }).merge(class="input input-select text-left" ~ (" font-medium" if compact else "")) }}>
+        <span id="{{ field_id }}-summary" class="block truncate" data-scope-summary>{{ found.names[:2]|join(", ") ~ (" et " ~ (found.names|length - 2) ~ (" autres" if found.names|length > 3 else " autre") if found.names|length > 2 else "") if found.names else "Choisis des serveurs" }}</span>
+    </button>
+    <div id="{{ field_id }}-menu" popover role="dialog" aria-labelledby="{{ field_id }}-label" class="scope-menu">
+        {% if found.count > 8 %}
+        <div class="border-b border-line p-1.5">
+            <input type="search" class="input" placeholder="Rechercher" aria-label="Rechercher un serveur ou un groupe" autocomplete="off" data-scope-search>
+        </div>
+        {% endif %}
+        <div class="min-h-0 flex-1 overflow-y-auto p-1.5">
+            {% for option in exclusive %}
+            <label class="{{ option_class }}">
+                <input type="checkbox" value="{{ option[0] }}" class="checkbox outline-none" autocomplete="off" data-exclusive{{ " checked" if option[0] in chosen }}>
+                <span class="min-w-0 truncate">{{ option[1] }}</span>
+            </label>
+            {% endfor %}
+            {% for group in groups %}
+            <div role="group" aria-label="{{ group.label }}" data-scope-section>
+                <p class="px-2 pt-2.5 pb-1 text-xs font-medium text-ink-3" aria-hidden="true">{{ group.label }}</p>
+                {% for option in group.options %}
+                <label class="{{ option_class }}">
+                    <input type="checkbox" value="{{ option[0] }}" class="checkbox outline-none" autocomplete="off"{{ " checked" if option[0] in chosen }}>
+                    <span class="min-w-0 truncate" title="{{ option[1] }}">{{ option[1] }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            <p class="px-2 py-3 text-ink-3" data-scope-nothing hidden>Aucun résultat.</p>
+        </div>
+        <div class="flex justify-end border-t border-line bg-rail p-1.5">
+            <button type="button" class="btn btn-small{{ " btn-primary" if submits }}" popovertarget="{{ field_id }}-menu" popovertargetaction="hide">{{ "Appliquer" if submits else "Terminé" }}</button>
+        </div>
+    </div>
+    {{ help(field_id, message, hint) }}
+</div>
+{% endmacro %}
+
 {% macro command_block(id, command, label="Copier la commande", attrs={}) %}
 <div {{ attributes(attrs).merge(class="relative") }}>
     <pre id="{{ id }}" class="terminal-output pb-14 break-all">{{ command }}</pre>

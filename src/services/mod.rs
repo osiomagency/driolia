@@ -16,6 +16,7 @@ pub mod panel_updates;
 pub mod passkeys;
 pub mod recovery_codes;
 pub mod scheduled_runner;
+pub mod scope_cleaner;
 pub mod security_audit;
 pub mod server_commander;
 pub mod server_inventory;

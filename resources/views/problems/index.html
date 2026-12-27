@@ -12,20 +12,14 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <nav class="flex gap-0.5 rounded-control bg-sunken p-0.5" aria-label="État des problèmes">
             {% for tab in [["open", "En cours"], ["resolved", "Résolus"]] %}
-            <a href="{{ route("problems::index") }}?state={{ tab[0] }}{% if server_id %}&amp;server={{ server_id }}{% endif %}"{% if state == tab[0] %} aria-current="page"{% endif %}
+            <a href="{{ route("problems::index") }}?state={{ tab[0] }}{% if scope %}&amp;server={{ scope }}{% endif %}"{% if state == tab[0] %} aria-current="page"{% endif %}
                class="flex h-7.5 items-center rounded-[0.25rem] px-3.5 font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-panel pointer-coarse:h-9">{{ tab[1] }}</a>
             {% endfor %}
         </nav>
         <form method="GET" class="flex min-w-0 items-center gap-1">
             <input type="hidden" name="state" value="{{ state }}">
-            <label for="server" class="sr-only">Serveur</label>
-            <select id="server" name="server" class="input h-8.5 w-auto max-w-56 rounded-full font-medium pointer-coarse:h-10 {{ "border-accent text-accent" if server_id else "border-dashed text-ink-2 shadow-none" }}" data-submit-on-change>
-                <option value="">Tous les serveurs</option>
-                {% for server in servers %}
-                <option value="{{ server[0] }}"{{ " selected" if server[0] == server_id }}>{{ server[1] }}</option>
-                {% endfor %}
-            </select>
-            {% if server_id %}
+            {{ ui.scope_picker("server", "Serveurs", groups=scopes, value=scope or "all", compact=true, submits=true, attrs={"class": "w-56"}) }}
+            {% if scope %}
             <a href="{{ route("problems::index") }}?state={{ state }}" class="btn btn-ghost btn-icon" aria-label="Effacer le filtre" title="Effacer le filtre">{{ ui.icon("x") }}</a>
             {% endif %}
         </form>

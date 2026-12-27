@@ -3,6 +3,7 @@ use laravel::testing::prelude::*;
 
 use app::http::handlers::custom_metrics;
 use app::models::{AlertRule, CustomMetric, Problem, ProblemState, Server, User};
+use app::support::scope::Scope;
 use app::support::units::Unit;
 
 #[laravel::test]
@@ -22,7 +23,7 @@ async fn a_metric_can_be_added(app: Application) -> laravel::Result<()> {
             ("name", "File"),
             ("command", "redis-cli llen queue"),
             ("unit", "count"),
-            ("server_id", ""),
+            ("scope", "all"),
         ])
         .await
         .assert_redirect_to_route(custom_metrics::index, ())
@@ -33,13 +34,8 @@ async fn a_metric_can_be_added(app: Application) -> laravel::Result<()> {
 
     let metric = CustomMetric::query().sole().await?;
     assert_eq!(
-        (
-            metric.name.as_str(),
-            metric.command.as_str(),
-            metric.unit,
-            metric.server_id
-        ),
-        ("File", "redis-cli llen queue", Unit::Count, None),
+        (metric.name.as_str(), metric.command.as_str(), metric.unit, metric.scope),
+        ("File", "redis-cli llen queue", Unit::Count, Scope::everything()),
     );
     app.get("/custom-metrics").acting_as(&user).await.assert_see_in_order(&[
         "File",
@@ -89,14 +85,14 @@ async fn a_metric_can_be_changed(app: Application) -> laravel::Result<()> {
             ("name", "Âge"),
             ("command", "echo 1"),
             ("unit", "seconds"),
-            ("server_id", &server.id.to_string()),
+            ("scope", &format!("server:{}", server.id)),
         ])
         .await
         .assert_redirect_to_route(custom_metrics::index, ())
         .assert_session_has("status", "Métrique « Âge » enregistrée.");
 
     metric.refresh().await?;
-    assert_eq!((metric.unit, metric.server_id), (Unit::Seconds, Some(server.id)));
+    assert_eq!((metric.unit, metric.scope), (Unit::Seconds, Scope::server(server.id)));
 
     Ok(())
 }

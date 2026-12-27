@@ -13,6 +13,7 @@ use app::models::{
     ServerGroup, User,
 };
 use app::services::ssh::{CommandResult, ServerConnectionError};
+use app::support::scope::Scope;
 use app::testing::fake_ssh;
 
 const API: &str = "/api/v1";
@@ -49,8 +50,8 @@ async fn records() -> laravel::Result<Ids> {
     let server = create!(Server::factory() { server_group_id: group.id, inventory }).await?;
     let monitor = create!(Monitor::factory() { server_id: server.id }).await?;
     let problem = create!(Problem::factory() { server: &server }).await?;
-    create!(ScheduledCommand::factory() { server_id: server.id }).await?;
-    create!(CustomMetric::factory() { server_id: server.id }).await?;
+    create!(ScheduledCommand::factory() { scope: Scope::server(server.id) }).await?;
+    create!(CustomMetric::factory() { scope: Scope::server(server.id) }).await?;
     NotificationChannel::factory().create().await?;
     create!(CommandLog::factory() { server: &server }).await?;
     create!(MetricSample::factory() { server: &server }).await?;

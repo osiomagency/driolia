@@ -20,7 +20,7 @@
                 {{ ui.field("command", "Commande", value=metric.command, mono=true, hint="Le premier nombre affiché est retenu. Elle a 10 secondes pour répondre, avec le compte SSH ou l'agent du serveur. Un agent en métriques seulement ne la lance pas.", attrs={"maxlength": 4000, "autocomplete": "off", "spellcheck": "false", "placeholder": "redis-cli llen queues:default", "required": true}) }}
                 <div class="grid gap-5 sm:grid-cols-2">
                     {{ ui.select("unit", "Unité", options=units, value=metric.unit) }}
-                    {{ ui.select("server_id", "Serveur", options=servers, value=metric.server_id, empty="Tous les serveurs" if sees_every_server else "Choisis un serveur", attrs={"required": not sees_every_server}) }}
+                    {{ ui.scope_picker("scope", "Serveurs", groups=scopes, exclusive=[["all", "Tous les serveurs"]] if sees_every_server else [], value=metric.scope) }}
                 </div>
             </div>
 

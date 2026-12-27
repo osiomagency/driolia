@@ -8,7 +8,6 @@ use crate::http::pages::custom_dashboard::{DashboardReader, PanelDraft};
 use crate::models::{Dashboard, User};
 use crate::support::period::Period;
 use crate::support::rights::Rights;
-use crate::support::scope::Scope;
 
 /// What the panel will show, while its form is being filled. Saves nothing.
 pub async fn store(
@@ -29,7 +28,7 @@ pub async fn store(
         settings: &settings,
     };
     let period = Period::Last(dashboard.range);
-    let reader = DashboardReader::read(&rights, std::slice::from_ref(&draft), Scope::Everything, period).await?;
+    let reader = DashboardReader::read(&rights, std::slice::from_ref(&draft), dashboard.scope.clone(), period).await?;
 
     Ok(view(
         "dashboards.partials.preview",

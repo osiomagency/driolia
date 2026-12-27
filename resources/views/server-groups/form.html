@@ -77,7 +77,8 @@
     {% set lost = [] %}
     {% if rule_count %}{% set lost = lost + [rule_count ~ (" règles d'alerte" if rule_count > 1 else " règle d'alerte")] %}{% endif %}
     {% if scheduled_count %}{% set lost = lost + [scheduled_count ~ (" commandes programmées" if scheduled_count > 1 else " commande programmée")] %}{% endif %}
-    <form method="POST" action="{{ route("server_groups::destroy", group.id) }}" data-confirm="Supprimer le groupe « {{ group.name }} » ? Ses serveurs restent dans le panel.{% if lost %} Seront aussi supprimées : {{ lost|join(" et ") }}.{% endif %}">
+    {% if metric_count %}{% set lost = lost + [metric_count ~ (" métriques personnalisées" if metric_count > 1 else " métrique personnalisée")] %}{% endif %}
+    <form method="POST" action="{{ route("server_groups::destroy", group.id) }}" data-confirm="Supprimer le groupe « {{ group.name }} » ? Ses serveurs restent dans le panel.{% if lost %} Seront aussi supprimées : {{ lost|join(", ") }}.{% endif %}">
         {{ ui.form_fields("DELETE") }}
         <button type="submit" class="btn btn-danger">Supprimer le groupe</button>
     </form>

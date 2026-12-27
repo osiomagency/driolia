@@ -29,7 +29,7 @@
             <div class="flex flex-col gap-5 border-t border-line p-5 sm:p-6">
                 <div class="grid gap-5 sm:grid-cols-2">
                     {{ ui.select("severity", "Gravité", options=severities, value=rule.severity) }}
-                    {{ ui.select("scope", "Portée", options=[["all", "Tous les serveurs"]] if sees_every_server else [], groups=scopes, value=rule.scope, hint="Pour un groupe ou un serveur, elle remplace la règle plus générale de même métrique et de même gravité.") }}
+                    {{ ui.scope_picker("scope", "Serveurs", groups=scopes, exclusive=[["all", "Tous les serveurs"]] if sees_every_server else [], value=rule.scope, hint="Pour des groupes ou des serveurs, elle remplace la règle plus générale de même métrique et de même gravité.") }}
                 </div>
                 <label class="flex cursor-pointer items-center gap-2 self-start font-medium">
                     <input type="checkbox" name="is_enabled" value="1" class="checkbox"{{ " checked" if is_enabled }}> Règle active

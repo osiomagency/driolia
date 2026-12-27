@@ -1,16 +1,18 @@
 use laravel::db::{Condition, Json};
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::Server;
 use crate::services::command_guard::CommandLimits;
+use crate::support::scope::{Scope, Target, names_any};
 use crate::support::units::Unit;
 
-/// A command that prints a number, run every minute on one server or on all of them.
+/// A command that prints a number, run every minute on every server or on some of them.
 #[model]
 pub struct CustomMetric {
     pub id: i64,
-    pub server_id: Option<i64>,
+    #[default]
+    pub scope: Scope,
     pub name: String,
     pub command: String,
     /// Whether it runs without the rights to change the server, see `limited_shell`.
@@ -22,9 +24,6 @@ pub struct CustomMetric {
     pub unit: Unit,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub server: BelongsTo<Option<Server>>,
 }
 
 impl CustomMetric {
@@ -40,8 +39,13 @@ impl CustomMetric {
     }
 
     /// The metrics to read on this server.
-    pub fn applies_to(server_id: i64) -> Condition {
-        CustomMetric::server_id.is_null() | CustomMetric::server_id.eq(server_id)
+    pub fn applies_to(server: &Server) -> Condition {
+        let targets = [Target::Everything, Target::Server(server.id)];
+
+        names_any(
+            CustomMetric::scope,
+            targets.into_iter().chain(server.server_group_id.map(Target::Group)),
+        )
     }
 }
 

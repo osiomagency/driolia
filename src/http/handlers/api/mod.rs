@@ -8,6 +8,7 @@ use laravel::validation::InvalidInput;
 use serde::Serialize;
 
 use crate::services::ssh::ServerConnectionError;
+use crate::support::scope::Scope;
 
 pub mod api_alert_rules;
 pub mod api_channels;
@@ -52,6 +53,32 @@ impl<T> List<T> {
         Json(Self {
             data: data.into_iter().collect(),
         })
+    }
+}
+
+/// What a rule, a scheduled command or a custom metric applies to.
+#[derive(Serialize)]
+pub struct Targets {
+    every_server: bool,
+    server_ids: Vec<i64>,
+    server_group_ids: Vec<i64>,
+    /// From the time there could only be one of them. None when there are several.
+    server_id: Option<i64>,
+    server_group_id: Option<i64>,
+}
+
+impl Targets {
+    fn of(scope: &Scope) -> Self {
+        let (server_ids, server_group_ids) = (scope.server_ids(), scope.server_group_ids());
+        let is_alone = scope.targets().len() == 1;
+
+        Self {
+            every_server: scope.is_everything(),
+            server_id: server_ids.first().copied().filter(|_| is_alone),
+            server_group_id: server_group_ids.first().copied().filter(|_| is_alone),
+            server_ids,
+            server_group_ids,
+        }
     }
 }
 

@@ -81,18 +81,16 @@ async fn rules_for(source: Source<'_>) -> laravel::Result<Vec<AlertRule>> {
 
     let mut rules = AlertRule::query().order_by(AlertRule::id).get().await?;
     rules.retain(|rule| {
-        rule.metric.starts_with("probe.") == watches_probes && rule.scope().covers(server_id, server_group_id)
+        rule.metric.starts_with("probe.") == watches_probes && rule.scope.covers(server_id, server_group_id)
     });
 
-    let precisions: Vec<_> = rules
-        .iter()
-        .map(|rule| (rule.signature(), rule.scope().precision()))
-        .collect();
+    let precision = |rule: &AlertRule| rule.scope.precision(server_id, server_group_id);
+    let precisions: Vec<_> = rules.iter().map(|rule| (rule.signature(), precision(rule))).collect();
 
     rules.retain(|rule| {
         let is_replaced = precisions
             .iter()
-            .any(|(signature, precision)| *signature == rule.signature() && *precision > rule.scope().precision());
+            .any(|(signature, narrowest)| *signature == rule.signature() && *narrowest > precision(rule));
 
         rule.is_enabled && !is_replaced
     });

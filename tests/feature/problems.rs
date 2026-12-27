@@ -73,7 +73,7 @@ async fn problems_can_be_narrowed_to_one_server(app: Application) -> laravel::Re
         .assert_ok()
         .assert_see("Mémoire saturée")
         .assert_dont_see("Disque plein")
-        .assert_see_html(&format!("?state=resolved&amp;server={}", server.id));
+        .assert_see_html(&format!("?state=resolved&amp;server=server:{}", server.id));
 
     Ok(())
 }

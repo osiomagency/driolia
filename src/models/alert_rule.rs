@@ -1,9 +1,9 @@
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model, update};
+use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Problem, ProblemState, Server, ServerGroup};
+use crate::models::{Problem, ProblemState};
 use crate::support::scope::Scope;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -67,12 +67,12 @@ impl Severity {
     }
 }
 
-/// The threshold a metric must not cross, on every server, on those of a group or on a single one.
+/// The threshold a metric must not cross, on every server or on some of them.
 #[model]
 pub struct AlertRule {
     pub id: i64,
-    pub server_id: Option<i64>,
-    pub server_group_id: Option<i64>,
+    #[default]
+    pub scope: Scope,
     pub name: String,
     pub metric: String,
     pub operator: AlertOperator,
@@ -84,18 +84,9 @@ pub struct AlertRule {
     pub is_enabled: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub server: BelongsTo<Option<Server>>,
-    #[belongs_to]
-    pub server_group: BelongsTo<Option<ServerGroup>>,
 }
 
 impl AlertRule {
-    pub fn scope(&self) -> Scope {
-        Scope::new(self.server_id, self.server_group_id)
-    }
-
     pub fn is_breached_by(&self, value: f64) -> bool {
         self.operator.matches(value, self.threshold)
     }

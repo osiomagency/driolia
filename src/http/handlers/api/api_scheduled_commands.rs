@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use super::List;
+use super::{List, Targets};
 use crate::models::{Frequency, ScheduledCommand};
 use crate::support::rights::Rights;
 
@@ -11,9 +11,8 @@ pub struct ScheduledItem {
     id: i64,
     name: String,
     command: String,
-    /// None with no group either: every server.
-    server_id: Option<i64>,
-    server_group_id: Option<i64>,
+    #[serde(flatten)]
+    targets: Targets,
     frequency: Frequency,
     time: String,
     /// From 1, Monday, to 7. Only for the weekly ones.
@@ -36,8 +35,7 @@ pub async fn index(rights: Rights) -> laravel::Result<Json<List<ScheduledItem>>>
         id: command.id,
         name: command.name,
         command: command.command,
-        server_id: command.server_id,
-        server_group_id: command.server_group_id,
+        targets: Targets::of(&command.scope),
         frequency: command.frequency,
         time: command.time,
         weekday: (command.frequency == Frequency::Weekly).then_some(command.weekday),

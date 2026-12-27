@@ -58,7 +58,7 @@
             </fieldset>
 
             <fieldset class="contents" data-for-kind data-when="chart stat gauge bars table servers monitors problems">
-                {{ ui.select("scope", "Serveurs", options=[["dashboard", "Ceux choisis en haut du tableau"], ["all", "Toujours tous les serveurs"]], groups=scopes, value=panel.scope) }}
+                {{ ui.scope_picker("scope", "Serveurs", groups=scopes, exclusive=[["dashboard", "Ceux choisis en haut du tableau"], ["all", "Toujours tous les serveurs"]], value=panel.scope) }}
             </fieldset>
             <fieldset class="contents" data-for-kind data-when="{{ metric_kinds }}">
                 <div data-for-monitors hidden>

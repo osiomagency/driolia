@@ -15,7 +15,7 @@ use crate::support::chart::{Chart, Series};
 use crate::support::period::{Period, PeriodLabels};
 use crate::support::problem_line::{ProblemLine, open_problems};
 use crate::support::rights::Rights;
-use crate::support::scope::Scope;
+use crate::support::scope::{Scope, enumerate};
 use crate::support::units::Unit;
 
 const MAX_PROBLEMS: u64 = 50;
@@ -318,12 +318,8 @@ impl DashboardReader {
                 .monitors
                 .iter()
                 .find(|monitor| monitor.id == id)
-                .map(|monitor| &monitor.name),
-            (None, Some(Scope::Server(id))) => self
-                .servers
-                .iter()
-                .find(|server| server.id == id)
-                .map(|server| &server.name),
+                .map(|monitor| monitor.name.clone()),
+            (None, Some(scope)) => self.names_of(&scope),
             _ => None,
         };
 
@@ -333,8 +329,28 @@ impl DashboardReader {
         })
     }
 
+    /// The servers it names, unless it also names whole groups.
+    fn names_of(&self, scope: &Scope) -> Option<String> {
+        if scope.is_everything() || !scope.server_group_ids().is_empty() {
+            return None;
+        }
+
+        let names: Vec<_> = self
+            .servers
+            .iter()
+            .filter(|server| scope.covers(Some(server.id), server.server_group_id))
+            .map(|server| server.name.clone())
+            .collect();
+
+        if names.len() > 2 {
+            Some(format!("{} serveurs", names.len()))
+        } else {
+            enumerate(&names, 2)
+        }
+    }
+
     fn scope_of(&self, settings: &PanelSettings) -> Scope {
-        fixed_scope(settings).unwrap_or(self.scope)
+        fixed_scope(settings).unwrap_or_else(|| self.scope.clone())
     }
 
     /// Those that have been connected once: the others have nothing to show yet.

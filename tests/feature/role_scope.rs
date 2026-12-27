@@ -8,6 +8,7 @@ use app::models::{
     AlertRule, CommandLog, CustomMetric, Dashboard, DashboardPanel, MetricSample, Monitor, NotificationChannel,
     PanelKind, Permission, Problem, Role, ScheduledCommand, Server, ServerGroup, User,
 };
+use app::support::scope::Scope;
 use app::testing::fake_ssh;
 
 /// In the name of everything the role must not see.
@@ -38,17 +39,18 @@ impl Records {
         let problem = create!(Problem::factory() { name: name("probleme"), server: &server }).await?;
         create!(Problem::factory() { name: name("panne"), monitor: &monitor }).await?;
         create!(Problem::factory().resolved() { name: name("fini"), server: &server }).await?;
-        let rule = create!(AlertRule::factory() { name: name("regle"), server_group_id: group.id }).await?;
-        create!(AlertRule::factory() { name: name("exception"), server_id: server.id }).await?;
-        let metric = create!(CustomMetric::factory() { name: name("metrique"), server_id: server.id }).await?;
+        let rule = create!(AlertRule::factory() { name: name("regle"), scope: Scope::group(group.id) }).await?;
+        create!(AlertRule::factory() { name: name("exception"), scope: Scope::server(server.id) }).await?;
+        let metric =
+            create!(CustomMetric::factory() { name: name("metrique"), scope: Scope::server(server.id) }).await?;
         let scheduled = create!(ScheduledCommand::factory() {
             name: name("programme"),
             command: name("commande"),
-            server_group_id: group.id,
+            scope: Scope::group(group.id),
             last_run_at: laravel::now(),
         })
         .await?;
-        create!(ScheduledCommand::factory() { name: name("nuit"), server_id: server.id }).await?;
+        create!(ScheduledCommand::factory() { name: name("nuit"), scope: Scope::server(server.id) }).await?;
         create!(CommandLog::factory() { server: &server, command: name("saisie") }).await?;
         create!(CommandLog::factory() {
             server: &server,
@@ -382,18 +384,10 @@ async fn a_limited_role_cannot_reach_further_through_a_form(app: Application) ->
             ("target", "db.example.com:5432".to_owned()),
             ("server_id", server.clone()),
         ];
-        let metric = [
-            ("name", "nouvelle".to_owned()),
-            ("command", "id".to_owned()),
-            ("unit", "count".to_owned()),
-            ("server_id", server),
-        ];
 
         for (method_is_put, path, form) in [
             (false, "/monitors".to_owned(), &monitor),
             (true, format!("/monitors/{}", inside.monitor.id), &monitor),
-            (false, "/custom-metrics".to_owned(), &metric),
-            (true, format!("/custom-metrics/{}", inside.metric.id), &metric),
         ] {
             let request = if method_is_put { app.put(&path) } else { app.post(&path) };
 
@@ -405,7 +399,26 @@ async fn a_limited_role_cannot_reach_further_through_a_form(app: Application) ->
         "all".to_owned(),
         format!("group:{}", outside.group.id),
         format!("server:{}", outside.server.id),
+        // One that it does not see is enough.
+        format!("server:{},server:{}", inside.server.id, outside.server.id),
     ] {
+        let metric = [
+            ("name", "nouvelle"),
+            ("command", "id"),
+            ("unit", "count"),
+            ("scope", &scope),
+        ];
+        app.post("/custom-metrics")
+            .acting_as(&user)
+            .form(metric)
+            .await
+            .assert_invalid(&["scope"]);
+        app.put(format!("/custom-metrics/{}", inside.metric.id))
+            .acting_as(&user)
+            .form(metric)
+            .await
+            .assert_invalid(&["scope"]);
+
         let command = [
             ("name", "nouvelle"),
             ("command", "id"),

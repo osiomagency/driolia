@@ -7,8 +7,9 @@ use laravel::view::View;
 use crate::http::pages::{dashboard, server_page};
 use crate::models::{Connection, Permission, Server, ServerGroup, ServerStatus};
 use crate::services::agent::install;
-use crate::services::{connect_script, ssh};
+use crate::services::{connect_script, scope_cleaner, ssh};
 use crate::support::rights::Rights;
+use crate::support::scope::Target;
 use crate::support::time_range::TimeRange;
 
 #[laravel::input(fills = Server)]
@@ -142,7 +143,9 @@ pub async fn destroy(server: Server) -> laravel::Result<Redirect> {
         "Pense à supprimer la clé « driolia-panel » de son fichier authorized_keys."
     };
 
+    let target = Target::Server(server.id);
     server.delete().await?;
+    scope_cleaner::forget(target).await?;
 
     Ok(redirect!(index).with("status", format!("{name} a été retiré du panel. {advice}")))
 }

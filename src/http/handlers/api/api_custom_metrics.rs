@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::List;
+use super::{List, Targets};
 use crate::models::CustomMetric;
 use crate::support::rights::Rights;
 use crate::support::units::Unit;
@@ -14,7 +14,8 @@ pub struct CustomMetricItem {
     name: String,
     command: String,
     unit: Unit,
-    server_id: Option<i64>,
+    #[serde(flatten)]
+    targets: Targets,
 }
 
 pub async fn index(rights: Rights) -> laravel::Result<Json<List<CustomMetricItem>>> {
@@ -30,6 +31,6 @@ pub async fn index(rights: Rights) -> laravel::Result<Json<List<CustomMetricItem
         name: metric.name,
         command: metric.command,
         unit: metric.unit,
-        server_id: metric.server_id,
+        targets: Targets::of(&metric.scope),
     })))
 }

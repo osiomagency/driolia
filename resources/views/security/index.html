@@ -3,7 +3,7 @@
 {% block content %}
 {# Shared by the head of the list and by its rows, to line up without a table: each row is a link. #}
 {% set columns = "lg:grid-cols-[2.25rem_minmax(0,13rem)_minmax(0,1fr)_11rem_9.5rem_1rem] lg:gap-x-5" %}
-{% set filter = "?group=" ~ group_id if group_id else "" %}
+{% set filter = "?scope=" ~ scope if scope else "" %}
 
 {% macro counted(count, one, many) %}{{ count }}&nbsp;{{ many if count > 1 else one }}{% endmacro %}
 
@@ -30,23 +30,17 @@
 {% endcall %}
 
 <section class="flex flex-col gap-4">
-    {% if server_groups|length > 1 %}
+    {% if scopes %}
     <form method="GET" class="flex min-w-0 items-center gap-1 self-end">
-        <label for="group" class="sr-only">Groupe</label>
-        <select id="group" name="group" class="input h-8.5 w-auto max-w-56 rounded-full font-medium pointer-coarse:h-10 {{ "border-accent text-accent" if group_id else "border-dashed text-ink-2 shadow-none" }}" data-submit-on-change>
-            <option value="">Tous les groupes</option>
-            {% for group in server_groups if group[0] %}
-            <option value="{{ group[0] }}"{{ " selected" if group[0] == group_id }}>{{ group[1] }}</option>
-            {% endfor %}
-        </select>
-        {% if group_id %}
+        {{ ui.scope_picker("scope", "Serveurs", groups=scopes, value=scope or "all", compact=true, submits=true, attrs={"class": "w-56"}) }}
+        {% if scope %}
         <a href="{{ route("security_reports::index") }}" class="btn btn-ghost btn-icon" aria-label="Effacer le filtre" title="Effacer le filtre">{{ ui.icon("x") }}</a>
         {% endif %}
     </form>
     {% endif %}
 
     {% if not servers %}
-    {{ ui.empty_state("shield", "Aucun serveur dans ce groupe." if group_id else "Aucun serveur pour le moment.") }}
+    {{ ui.empty_state("shield", "Aucun serveur dans ce choix." if scope else "Aucun serveur pour le moment.") }}
     {% else %}
     <div class="panel divide-y divide-line overflow-hidden">
         <div class="hidden px-5 py-2 text-xs font-medium text-ink-3 lg:grid {{ columns }}" aria-hidden="true">

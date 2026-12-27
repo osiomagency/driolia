@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{AlertOperator, User};
 use crate::support::grid::Cell;
+use crate::support::scope::Scope;
 use crate::support::time_range::TimeRange;
 
 /// A page of panels that an account arranges as it likes.
@@ -21,6 +22,9 @@ pub struct Dashboard {
     /// The period it opens on.
     #[default]
     pub range: TimeRange,
+    /// The servers it opens on.
+    #[default]
+    pub scope: Scope,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -270,6 +274,11 @@ pub struct DashboardPanel {
 impl DashboardPanel {
     /// As many as a page can draw without being slow.
     pub const MAX_PER_DASHBOARD: usize = 40;
+
+    /// Whether its servers can be chosen: a note has none, and a panel about one monitor does not look at them.
+    pub fn shows_servers(&self) -> bool {
+        self.kind != PanelKind::Text && self.settings.monitor_id.is_none()
+    }
 
     pub fn cell(&self) -> Cell {
         Cell {

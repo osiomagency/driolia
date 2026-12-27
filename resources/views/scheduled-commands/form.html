@@ -20,7 +20,7 @@
             <div class="flex flex-col gap-5 p-5 sm:p-6">
                 {{ ui.field("name", "Nom", value=command.name, attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Nettoyage de Docker", "required": true}) }}
                 {{ ui.field("command", "Commande", value=command.command, mono=true, attrs={"maxlength": 4000, "autocomplete": "off", "autocapitalize": "off", "spellcheck": "false", "placeholder": "docker system prune -f", "required": true}) }}
-                {{ ui.select("scope", "Où la lancer", options=[["all", "Tous les serveurs"]] if sees_every_server else [], groups=scopes, value=command.scope, empty="Choisis un serveur ou un groupe", attrs={"required": true}) }}
+                {{ ui.scope_picker("scope", "Où la lancer", groups=scopes, exclusive=[["all", "Tous les serveurs"]] if sees_every_server else [], value=command.scope) }}
             </div>
 
             <div class="flex flex-col gap-5 border-t border-line p-5 sm:p-6">

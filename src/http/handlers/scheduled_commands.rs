@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::models::{CommandLog, Frequency, ScheduledCommand, Server, User, WEEKDAYS, parse_time};
 use crate::support::rights::Rights;
-use crate::support::scope::{self, KnownScope, Scope};
+use crate::support::scope::{self, KnownScope, Scope, ScopeNames, enumerate};
 
 const MAX_LOGS: u64 = 20;
 
@@ -98,11 +98,11 @@ struct Outcome {
 
 pub async fn index(rights: Rights) -> laravel::Result<View> {
     let commands = ScheduledCommand::query()
-        .with((ScheduledCommand::server, ScheduledCommand::server_group))
         .filter(rights.scheduled_commands())
         .order_by(ScheduledCommand::name)
         .get()
         .await?;
+    let names = ScopeNames::load_for(&rights).await?;
     let mut rows = Vec::with_capacity(commands.len());
 
     for command in commands {
@@ -117,24 +117,10 @@ pub async fn index(rights: Rights) -> laravel::Result<View> {
             }
             None => Vec::new(),
         };
-        let scope_name = match command.scope() {
-            Scope::Everything => "Tous les serveurs".to_owned(),
-            Scope::Group(_) => command
-                .server_group
-                .as_ref()
-                .map(|group| format!("Groupe {}", group.name))
-                .unwrap_or_default(),
-            Scope::Server(_) => command
-                .server
-                .as_ref()
-                .map(|server| server.name.clone())
-                .unwrap_or_default(),
-        };
-
         rows.push(Row {
             id: command.id,
             schedule: command.schedule().describe(),
-            scope_name,
+            scope_name: names.describe(&command.scope),
             is_enabled: command.is_enabled,
             next_run_at: command.next_run_at,
             last_run_at: command.last_run_at,
@@ -173,8 +159,7 @@ pub async fn store(
     let next_run_at = next_run_of(&input)?;
     let limits = rights.command_limits();
     let command = create!(ScheduledCommand {
-        server_id: scope.server_id(),
-        server_group_id: scope.server_group_id(),
+        scope,
         user_id: user.id,
         is_limited: limits.is_limited,
         blocked_commands: limits.blocked,
@@ -207,7 +192,7 @@ pub async fn edit(command: ScheduledCommand, rights: Rights) -> laravel::Result<
         .collect();
     let fields = Fields {
         id: Some(command.id),
-        scope: command.scope().value(),
+        scope: command.scope.value(),
         name: Some(command.name),
         command: Some(command.command),
         frequency: command.frequency,
@@ -232,8 +217,7 @@ pub async fn update(
     // Runs are recorded under the name of whoever last decided what they do, and have the rights of that account.
     let limits = rights.command_limits();
     update!(command {
-        server_id: scope.server_id(),
-        server_group_id: scope.server_group_id(),
+        scope,
         user_id: user.id,
         is_limited: limits.is_limited,
         blocked_commands: limits.blocked,
@@ -259,16 +243,28 @@ async fn scope_of(input: &ScheduledCommandForm, rights: &Rights) -> laravel::Res
         invalid!(scope => "Choisis où lancer la commande.");
     };
 
-    if !rights.reaches(scope).await? {
-        invalid!(scope => scope::out_of_reach(scope));
+    if !rights.reaches(&scope).await? {
+        invalid!(scope => scope::out_of_reach(&scope));
     }
 
-    if let Some(id) = scope.server_id()
-        && Server::find(id)
-            .await?
-            .is_some_and(|server| !server.connection.accepts_commands())
-    {
-        invalid!(scope => "Ce serveur n'envoie que ses métriques et refuse toute commande.");
+    let deaf: Vec<_> = Server::query()
+        .filter(Server::id.is_in(scope.server_ids()))
+        .order_by(Server::name)
+        .get()
+        .await?
+        .into_iter()
+        .filter(|server| !server.connection.accepts_commands())
+        .map(|server| server.name)
+        .collect();
+
+    if let Some(names) = enumerate(&deaf, 3) {
+        invalid!(scope => if scope.targets().len() == 1 {
+            "Ce serveur n'envoie que ses métriques et refuse toute commande.".to_owned()
+        } else if deaf.len() == 1 {
+            format!("{names} n'envoie que ses métriques et refuse toute commande. Décoche-le.")
+        } else {
+            format!("{names} n'envoient que leurs métriques et refusent toute commande. Décoche-les.")
+        });
     }
 
     Ok(scope)

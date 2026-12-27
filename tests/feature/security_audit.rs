@@ -712,7 +712,7 @@ async fn the_page_of_all_servers_starts_with_the_worst(app: Application) -> lara
     );
 
     let filtered = app
-        .get(format!("/security?group={}", group.id))
+        .get(format!("/security?scope=group:{}", group.id))
         .acting_as(&user)
         .await
         .text();

@@ -228,7 +228,7 @@ async fn read_extras(server: &Server) -> laravel::Result<Readings> {
     }
 
     let custom_metrics = CustomMetric::query()
-        .filter(CustomMetric::applies_to(server.id))
+        .filter(CustomMetric::applies_to(server))
         .order_by(CustomMetric::id)
         .get()
         .await?;

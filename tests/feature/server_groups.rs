@@ -3,6 +3,7 @@ use laravel::testing::prelude::*;
 
 use app::http::handlers::server_groups;
 use app::models::{AlertRule, Problem, ProblemState, Server, ServerGroup, User};
+use app::support::scope::Scope;
 
 async fn group_of(server: &Server) -> laravel::Result<Option<i64>> {
     Ok(Server::find_or_fail(server.id).await?.server_group_id)
@@ -274,7 +275,7 @@ async fn deleting_a_group_deletes_its_rules_and_closes_their_problems(app: Appli
     let user = User::factory().create().await?;
     let group = ServerGroup::factory().create().await?;
     let server = create!(Server::factory() { server_group_id: group.id }).await?;
-    let rule = create!(AlertRule::factory() { server_group_id: group.id }).await?;
+    let rule = create!(AlertRule::factory() { scope: Scope::group(group.id) }).await?;
     let mut problem = create!(Problem::factory() { server: &server, alert_rule_id: rule.id }).await?;
 
     app.delete(format!("/server-groups/{}", group.id))

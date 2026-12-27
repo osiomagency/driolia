@@ -4,8 +4,9 @@ use laravel::validation::invalid;
 use laravel::view::View;
 use serde::Serialize;
 
-use crate::models::{AlertRule, CustomMetric, Server};
+use crate::models::{AlertRule, CustomMetric};
 use crate::support::rights::Rights;
+use crate::support::scope::{self, KnownScope, Scope, ScopeNames};
 use crate::support::units::Unit;
 
 #[laravel::input(fills = CustomMetric)]
@@ -23,21 +24,22 @@ pub struct CustomMetricForm {
     command: String,
     #[validate(required.message("Choisis une unité."), invalid = "Choisis une unité.")]
     unit: Unit,
-    #[validate(
-        exists(Server::id).message("Ce serveur n'existe plus."),
-        invalid = "Ce serveur n'existe plus.",
-    )]
-    server_id: Option<i64>,
+    #[fill(skip)]
+    #[validate(required.message("Choisis au moins un serveur."), KnownScope)]
+    scope: String,
 }
 
 impl CustomMetricForm {
-    /// Without a server the command would run on all of them.
-    async fn check_server(&self, rights: &Rights) -> laravel::Result<()> {
-        if !rights.reaches_server(self.server_id).await? {
-            invalid!(server_id => "Choisis un des serveurs de ton rôle.");
+    async fn scope(&self, rights: &Rights) -> laravel::Result<Scope> {
+        let Some(scope) = Scope::parse(&self.scope) else {
+            invalid!(scope => "Choisis au moins un serveur.");
+        };
+
+        if !rights.reaches(&scope).await? {
+            invalid!(scope => scope::out_of_reach(&scope));
         }
 
-        Ok(())
+        Ok(scope)
     }
 }
 
@@ -46,7 +48,8 @@ struct MetricRow {
     id: i64,
     name: String,
     command: String,
-    server_name: Option<String>,
+    /// None when it is read everywhere.
+    scope_name: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -55,12 +58,12 @@ struct MetricFields {
     name: Option<String>,
     command: Option<String>,
     unit: Unit,
-    server_id: Option<i64>,
+    scope: String,
 }
 
 pub async fn index(rights: Rights) -> laravel::Result<View> {
+    let names = ScopeNames::load_for(&rights).await?;
     let metrics: Vec<_> = CustomMetric::query()
-        .with(CustomMetric::server)
         .filter(rights.custom_metrics())
         .order_by(CustomMetric::name)
         .get()
@@ -68,7 +71,7 @@ pub async fn index(rights: Rights) -> laravel::Result<View> {
         .into_iter()
         .map(|metric| MetricRow {
             id: metric.id,
-            server_name: metric.server.as_ref().map(|server| server.name.clone()),
+            scope_name: (!metric.scope.is_everything()).then(|| names.describe(&metric.scope)),
             name: metric.name,
             command: metric.command,
         })
@@ -83,19 +86,25 @@ pub async fn create(rights: Rights) -> laravel::Result<View> {
         name: None,
         command: None,
         unit: Unit::Count,
-        server_id: None,
+        // Whoever does not see every server has to choose.
+        scope: if rights.is_limited() {
+            String::new()
+        } else {
+            Scope::everything().value()
+        },
     };
 
     form(fields, &rights).await
 }
 
 pub async fn store(rights: Rights, Valid(input): Valid<CustomMetricForm>) -> laravel::Result<Redirect> {
-    input.check_server(&rights).await?;
+    let scope = input.scope(&rights).await?;
 
     let limits = rights.command_limits();
     let metric = create!(CustomMetric {
         is_limited: limits.is_limited,
         blocked_commands: limits.blocked,
+        scope,
         ..input
     })
     .await?;
@@ -115,7 +124,7 @@ pub async fn edit(metric: CustomMetric, rights: Rights) -> laravel::Result<View>
         name: Some(metric.name),
         command: Some(metric.command),
         unit: metric.unit,
-        server_id: metric.server_id,
+        scope: metric.scope.value(),
     };
 
     form(fields, &rights).await
@@ -126,12 +135,13 @@ pub async fn update(
     rights: Rights,
     Valid(input): Valid<CustomMetricForm>,
 ) -> laravel::Result<Redirect> {
-    input.check_server(&rights).await?;
+    let scope = input.scope(&rights).await?;
 
     let limits = rights.command_limits();
     update!(metric {
         is_limited: limits.is_limited,
         blocked_commands: limits.blocked,
+        scope,
         ..input
     })
     .await?;
@@ -157,15 +167,8 @@ pub async fn destroy(metric: CustomMetric) -> laravel::Result<Redirect> {
 }
 
 async fn form(metric: MetricFields, rights: &Rights) -> laravel::Result<View> {
-    let servers: Vec<_> = Server::query()
-        .filter(rights.servers())
-        .order_by(Server::name)
-        .get()
-        .await?
-        .into_iter()
-        .map(|server| (server.id, server.name))
-        .collect();
+    let scopes = scope::choices(rights).await?;
     let units = Unit::ALL.map(|unit| (unit, unit.label()));
 
-    Ok(view("alerts.custom-metric-form", data! { metric, servers, units }))
+    Ok(view("alerts.custom-metric-form", data! { metric, scopes, units }))
 }

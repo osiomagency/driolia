@@ -22,7 +22,7 @@ use Permission::*;
 use Requirement::*;
 
 /// By handler, without `app::http::handlers::`. The routes of the pages, then those of the API.
-pub const ROUTES: [(&str, Requirement); 181] = [
+pub const ROUTES: [(&str, Requirement); 183] = [
     ("servers::index", Open),
     ("servers::show", Open),
     ("dashboards::index", Open),
@@ -34,6 +34,8 @@ pub const ROUTES: [(&str, Requirement); 181] = [
     ("dashboards::destroy", Open),
     ("dashboard_copies::store", Open),
     ("dashboard_layouts::update", Open),
+    ("dashboard_scopes::update", Open),
+    ("dashboard_panel_scopes::update", Open),
     ("dashboard_panels::create", Open),
     ("dashboard_panels::store", Open),
     ("dashboard_panels::edit", Open),

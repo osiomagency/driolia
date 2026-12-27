@@ -15,6 +15,7 @@ use app::models::{
 };
 use app::services::panel_access;
 use app::support::rights::Rights;
+use app::support::scope::Scope;
 use app::testing::fake_ssh;
 
 /// The only routes that an account may use without any session, or before it is one.
@@ -49,12 +50,14 @@ const PUBLIC_ROUTES: [&str; 26] = [
 ];
 
 /// What an account may send whatever its role: about itself, or to read a server again.
-const OPEN_CHANGES: [&str; 30] = [
+const OPEN_CHANGES: [&str; 32] = [
     "dashboards::store",
     "dashboards::update",
     "dashboards::destroy",
     "dashboard_copies::store",
     "dashboard_layouts::update",
+    "dashboard_scopes::update",
+    "dashboard_panel_scopes::update",
     "dashboard_panels::store",
     "dashboard_panels::update",
     "dashboard_panels::destroy",
@@ -158,8 +161,8 @@ async fn records() -> laravel::Result<Vec<(&'static str, i64)>> {
     let server = create!(Server::factory() { server_group_id: group.id }).await?;
     let monitor = create!(Monitor::factory() { server_id: server.id }).await?;
     let problem = create!(Problem::factory() { server: &server }).await?;
-    let scheduled = create!(ScheduledCommand::factory() { server_id: server.id }).await?;
-    let metric = create!(CustomMetric::factory() { server_id: server.id }).await?;
+    let scheduled = create!(ScheduledCommand::factory() { scope: Scope::server(server.id) }).await?;
+    let metric = create!(CustomMetric::factory() { scope: Scope::server(server.id) }).await?;
     let channel = NotificationChannel::factory().create().await?;
     create!(CommandLog::factory() { server: &server }).await?;
 

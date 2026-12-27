@@ -6,6 +6,7 @@ use laravel::time::Timestamp;
 use app::http::handlers::scheduled_commands;
 use app::models::{CommandLog, Frequency, Schedule, ScheduledCommand, Server, ServerGroup, User};
 use app::services::ssh::{CommandResult, ServerConnectionError};
+use app::support::scope::Scope;
 use app::testing::fake_ssh;
 
 /// What the form sends for a command that runs every night on every server.
@@ -137,7 +138,7 @@ async fn a_command_is_scheduled_for_a_group(app: Application) -> laravel::Result
         .assert_session_has("status", "Commande « Nettoyage » programmée.");
 
     let command = ScheduledCommand::query().sole().await?;
-    assert_eq!((command.server_id, command.server_group_id), (None, Some(group.id)));
+    assert_eq!(command.scope, Scope::group(group.id));
     assert_eq!(command.next_run_at, Some("2026-12-27T02:00:00Z".parse()?));
 
     app.get("/scheduled-commands")
@@ -154,7 +155,8 @@ async fn a_command_is_scheduled_for_a_group(app: Application) -> laravel::Result
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_see_html(&format!(r#"<option value="{scope}" selected>Production</option>"#));
+        .assert_see_html(&format!(r#"<input type="hidden" name="scope" value="{scope}""#))
+        .assert_see("Production");
 
     Ok(())
 }
@@ -199,7 +201,7 @@ async fn a_due_command_runs_once_on_the_connected_servers_of_its_group(app: Appl
     create!(Server::factory().pending() { server_group_id: group.id }).await?;
     Server::factory().create().await?;
     let command = create!(ScheduledCommand::factory().due() {
-        server_group_id: group.id,
+        scope: Scope::group(group.id),
         user_id: user.id,
     })
     .await?;
@@ -308,8 +310,8 @@ async fn it_never_spreads_when_its_server_or_its_group_goes_away(app: Applicatio
     let user = User::factory().create().await?;
     let server = Server::factory().create().await?;
     let group = ServerGroup::factory().create().await?;
-    create!(ScheduledCommand::factory() { server_id: server.id }).await?;
-    create!(ScheduledCommand::factory() { server_group_id: group.id }).await?;
+    create!(ScheduledCommand::factory() { scope: Scope::server(server.id) }).await?;
+    create!(ScheduledCommand::factory() { scope: Scope::group(group.id) }).await?;
 
     app.get(format!("/server-groups/{}/edit", group.id))
         .acting_as(&user)

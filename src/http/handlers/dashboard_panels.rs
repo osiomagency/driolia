@@ -14,11 +14,11 @@ use crate::models::{
 };
 use crate::monitoring::metric_catalog::{self, MetricCatalog};
 use crate::support::rights::Rights;
-use crate::support::scope;
+use crate::support::scope::{self, Scope};
 use crate::support::{format, grid};
 
 /// What the select of the servers holds for a panel that follows the choice at the top of the page.
-const FOLLOWS: &str = "dashboard";
+pub(super) const FOLLOWS: &str = "dashboard";
 
 /// The fields of the metrics, in order.
 const METRIC_FIELDS: [&str; 4] = ["metric", "second_metric", "third_metric", "fourth_metric"];
@@ -58,7 +58,7 @@ pub struct PanelForm {
 }
 
 /// The field at fault, and what to say about it.
-type Refusal = (&'static str, String);
+pub(super) type Refusal = (&'static str, String);
 
 impl PanelForm {
     fn title(&self) -> Option<String> {
@@ -77,17 +77,10 @@ impl PanelForm {
             });
         }
 
-        let scope = filled(&self.scope).filter(|scope| scope != FOLLOWS);
-
-        if let Some(scope) = &scope
-            && scope != "all"
-            && !scope::choices(rights)
-                .await?
-                .iter()
-                .any(|group| group.options.iter().any(|(value, _)| value == scope))
-        {
-            return Ok(Err(("scope", "Ce serveur ou ce groupe n'existe plus.".to_owned())));
-        }
+        let scope = match scope_of(self.scope.as_deref().unwrap_or(FOLLOWS), rights).await? {
+            Ok(scope) => scope,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
 
         if !self.kind.reads_metrics() {
             return Ok(Ok(PanelSettings {
@@ -210,6 +203,23 @@ impl PanelForm {
 
         Ok((Some(worse), warn_at, bad_at, maximum))
     }
+}
+
+/// The servers that a panel keeps to itself, or None when it follows the choice at the top of the page.
+pub(super) async fn scope_of(text: &str, rights: &Rights) -> laravel::Result<Result<Option<String>, Refusal>> {
+    if text == FOLLOWS {
+        return Ok(Ok(None));
+    }
+
+    let Some(scope) = Scope::parse(text) else {
+        return Ok(Err(("scope", "Choisis au moins un serveur.".to_owned())));
+    };
+
+    Ok(if scope::is_offered(&scope, rights).await? {
+        Ok(Some(scope.value()))
+    } else {
+        Err(("scope", scope::gone(&scope).to_owned()))
+    })
 }
 
 /// The text of a field, or None when it was left empty.

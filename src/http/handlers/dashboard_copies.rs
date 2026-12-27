@@ -17,6 +17,7 @@ pub async fn store(dashboard: Dashboard, Authenticated(user): Authenticated<User
             user_id: user.id,
             name,
             range: dashboard.range,
+            scope: dashboard.scope.clone(),
         })
         .await?;
 

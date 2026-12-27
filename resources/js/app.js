@@ -641,6 +641,111 @@ function setUpPalette(palette) {
 
 document.querySelectorAll('[data-palette]').forEach(setUpPalette);
 
+/**
+ * The menus where several servers are ticked, see `ui.scope_picker`. The hidden field holds what is sent.
+ */
+function placeScopeMenu(menu) {
+    const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
+    const margin = 8;
+    const width = Math.min(Math.max(button.width, 288), innerWidth - 2 * margin);
+    const below = innerHeight - button.bottom - 2 * margin;
+    const above = button.top - 2 * margin;
+    const opensUp = below < 240 && above > below;
+
+    menu.style.width = `${width}px`;
+    menu.style.maxHeight = `${Math.min(384, opensUp ? above : below)}px`;
+    menu.style.left = `${Math.max(margin, Math.min(button.left, innerWidth - width - margin))}px`;
+    menu.style.top = opensUp ? 'auto' : `${button.bottom + 4}px`;
+    menu.style.bottom = opensUp ? `${innerHeight - button.top + 4}px` : 'auto';
+}
+
+const placeOpenScopeMenu = (event) => {
+    const menu = document.querySelector('.scope-menu:popover-open');
+
+    if (menu && !menu.contains(event.target)) {
+        placeScopeMenu(menu);
+    }
+};
+
+window.addEventListener('resize', placeOpenScopeMenu);
+document.addEventListener('scroll', placeOpenScopeMenu, { capture: true, passive: true });
+
+document.addEventListener(
+    'toggle',
+    ({ target: menu, newState }) => {
+        const picker = menu.matches?.('.scope-menu') && menu.closest('[data-scope-picker]');
+
+        if (!picker) {
+            return;
+        }
+
+        const field = picker.querySelector('input[type=hidden]');
+
+        if (newState === 'open') {
+            picker.dataset.before = field.value;
+            placeScopeMenu(menu);
+            menu.querySelector('input').focus();
+        } else if ('submits' in picker.dataset && field.value !== picker.dataset.before) {
+            field.form.requestSubmit();
+        }
+    },
+    true,
+);
+
+document.addEventListener('change', ({ target }) => {
+    const picker = target.matches('.scope-menu input[type=checkbox]') && target.closest('[data-scope-picker]');
+
+    if (!picker) {
+        return;
+    }
+
+    const boxes = [...picker.querySelectorAll('input[type=checkbox]')];
+
+    // "Every server" goes alone.
+    if (target.checked) {
+        boxes
+            .filter((box) => box !== target && (target.matches('[data-exclusive]') || box.matches('[data-exclusive]')))
+            .forEach((box) => (box.checked = false));
+    }
+
+    const ticked = boxes.filter((box) => box.checked);
+    const names = ticked.map((box) => box.closest('label').textContent.trim());
+    const others = names.length - 2;
+
+    picker.querySelector('input[type=hidden]').value = ticked.map((box) => box.value).join(',');
+    picker.querySelector('[data-scope-summary]').textContent =
+        names.length === 0
+            ? 'Choisis des serveurs'
+            : names.slice(0, 2).join(', ') + (others > 0 ? ` et ${others} autre${others > 1 ? 's' : ''}` : '');
+});
+
+document.addEventListener('input', ({ target }) => {
+    if (!target.matches('[data-scope-search]')) {
+        return;
+    }
+
+    const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const wanted = plain(target.value.trim());
+    const menu = target.closest('.scope-menu');
+    let found = 0;
+
+    menu.querySelectorAll('label').forEach((label) => {
+        label.hidden = !plain(label.textContent).includes(wanted);
+        found += label.hidden ? 0 : 1;
+    });
+    menu.querySelectorAll('[data-scope-section]').forEach((section) => {
+        section.hidden = !section.querySelector('label:not([hidden])');
+    });
+    menu.querySelector('[data-scope-nothing]').hidden = found > 0;
+});
+
+// Enter would send the form around the menu.
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches?.('.scope-menu input')) {
+        event.preventDefault();
+    }
+});
+
 document.querySelectorAll('[data-toggles]').forEach((control) => {
     const update = () => {
         if (control.type === 'radio' && !control.checked) return;

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use laravel::auth::Auth;
 use laravel::axum::extract::FromRequestParts;
 use laravel::axum::http::request::Parts;
-use laravel::db::{self, Condition, col};
+use laravel::db::{self, Condition, IntoExpr, col};
 use laravel::prelude::*;
 
 use crate::models::{
@@ -15,7 +15,7 @@ use crate::models::{
     User,
 };
 use crate::services::command_guard::CommandLimits;
-use crate::support::scope::Scope;
+use crate::support::scope::{Scope, Target};
 
 /// Leaves nobody out: every row matches `is_not_in` of an empty list.
 const NO_IDS: [i64; 0] = [];
@@ -200,12 +200,26 @@ impl Rights {
         }
     }
 
-    pub async fn reaches(&self, scope: Scope) -> laravel::Result<bool> {
-        match scope {
-            Scope::Everything => Ok(!self.is_limited()),
-            Scope::Group(id) => Ok(self.reaches_group(Some(id))),
-            Scope::Server(id) => self.reaches_server(Some(id)).await,
+    /// Whether all that it names is within reach.
+    pub async fn reaches(&self, scope: &Scope) -> laravel::Result<bool> {
+        if !self.is_limited() {
+            return Ok(true);
         }
+
+        let groups = scope.server_group_ids();
+
+        if scope.is_everything() || !groups.into_iter().all(|id| self.reaches_group(Some(id))) {
+            return Ok(false);
+        }
+
+        let servers = scope.server_ids();
+        let reached = Server::query()
+            .filter(Server::id.is_in(servers.iter().copied()))
+            .filter(self.servers())
+            .count()
+            .await?;
+
+        Ok(reached as usize == servers.len())
     }
 
     /// `Server::query().filter(rights.servers())`
@@ -253,35 +267,67 @@ impl Rights {
 
     /// Those that only concern its servers or its groups, not the ones for every server.
     pub fn alert_rules(&self) -> Condition {
-        match (&self.group_ids, self.server_ids()) {
-            (Some(groups), Some(servers)) => {
-                AlertRule::server_group_id.is_in(groups.iter().copied()) | AlertRule::server_id.is_in(servers)
-            }
-            _ => AlertRule::id.is_not_in(NO_IDS),
-        }
+        self.scopes_within(AlertRule::scope)
+            .unwrap_or_else(|| AlertRule::id.is_not_in(NO_IDS))
     }
 
     pub fn scheduled_commands(&self) -> Condition {
-        match (&self.group_ids, self.server_ids()) {
-            (Some(groups), Some(servers)) => {
-                ScheduledCommand::server_group_id.is_in(groups.iter().copied())
-                    | ScheduledCommand::server_id.is_in(servers)
-            }
-            _ => ScheduledCommand::id.is_not_in(NO_IDS),
-        }
+        self.scopes_within(ScheduledCommand::scope)
+            .unwrap_or_else(|| ScheduledCommand::id.is_not_in(NO_IDS))
     }
 
-    /// Those that only run on one of its servers.
+    /// Those that only run on its servers.
     pub fn custom_metrics(&self) -> Condition {
-        match self.server_ids() {
-            None => CustomMetric::id.is_not_in(NO_IDS),
-            Some(servers) => CustomMetric::server_id.is_in(servers),
-        }
+        self.scopes_within(CustomMetric::scope)
+            .unwrap_or_else(|| CustomMetric::id.is_not_in(NO_IDS))
     }
 
     /// Those with a value on its servers, the ones that run everywhere included.
     pub fn recorded_custom_metrics(&self) -> Condition {
-        CustomMetric::server_id.is_null() | self.custom_metrics()
+        let Some((groups, servers)) = self.group_targets().zip(self.server_targets()) else {
+            return CustomMetric::id.is_not_in(NO_IDS);
+        };
+        let column = CustomMetric::scope.into_expr();
+
+        db::raw!(
+            "exists (select 1 from jsonb_array_elements_text({column}) as target \
+             where target = 'all' or target in ({...groups}) or target in ({servers}))"
+        )
+        .into()
+    }
+
+    /// The scopes that name nothing else than its groups and its servers, or None when it sees every server.
+    fn scopes_within(&self, column: impl IntoExpr) -> Option<Condition> {
+        let (groups, servers) = self.group_targets().zip(self.server_targets())?;
+        let column = column.into_expr();
+
+        Some(
+            db::raw!(
+                "(jsonb_array_length({column}) > 0 and not exists (select 1 \
+                 from jsonb_array_elements_text({column}) as target \
+                 where target not in ({...groups}) and target not in ({servers})))"
+            )
+            .into(),
+        )
+    }
+
+    /// Its groups as a scope names them.
+    fn group_targets(&self) -> Option<Vec<String>> {
+        let groups = self.group_ids.as_ref()?;
+
+        // A list must not be empty in SQL: no group has the id 0.
+        Some([0].iter().chain(groups).map(|id| Target::Group(*id).value()).collect())
+    }
+
+    /// Its servers as a scope names them.
+    fn server_targets(&self) -> Option<db::Builder> {
+        let groups = self.group_ids.as_ref()?;
+
+        Some(
+            db::table("servers")
+                .select([db::raw!("'server:' || id")])
+                .filter(col("server_group_id").is_in(groups.iter().copied())),
+        )
     }
 
     fn server_ids(&self) -> Option<db::Builder> {
