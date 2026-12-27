@@ -25,11 +25,15 @@ readonly BUILD_MEMORY_MB=4000
 # What is compiled, and the memory that may have to be borrowed.
 readonly BUILD_DISK_MB=7000
 
+# shellcheck source=deploy/progress.sh
+. "${BASH_SOURCE[0]%/*}/progress.sh"
+
 # Where the messages go must never stop an update half way, such as when the SSH session ends.
 step() { printf '\n\033[1m%s\033[0m\n' "$*" || true; }
 say() { printf '  %s\n' "$*" || true; }
 warn() { printf '  \033[33m%s\033[0m\n' "$*" >&2 || true; }
 die() {
+    halt
     printf '\n\033[31m%s\033[0m\n' "$1" >&2 || true
     shift
     [[ $# -eq 0 ]] || printf '  %s\n' "$@" >&2 || true
@@ -155,7 +159,7 @@ prepare_rust() {
     required=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' "$SOURCE/Cargo.toml")
 
     if [[ ! -x $CACHE/cargo/bin/rustup ]]; then
-        say "Téléchargement de Rust"
+        begin "Installation de Rust" size "$CACHE/downloads" "$CACHE/cargo" "$CACHE/rustup"
         as_builder mkdir -p "$CACHE/downloads"
         download "$base/$triple/rustup-init" "$CACHE/downloads/rustup-init" || return 1
         download "$base/$triple/rustup-init.sha256" "$CACHE/downloads/rustup-init.sha256" || return 1
@@ -165,13 +169,15 @@ prepare_rust() {
         as_builder "$CACHE/downloads/rustup-init" -y --no-modify-path --profile minimal --default-toolchain stable \
             >>"$LOG" 2>&1 || return 1
         as_builder rm -rf "$CACHE/downloads"
+        finish
     fi
 
     installed=$(as_builder rustc --version | cut -d' ' -f2) || return 1
 
     if [[ $(printf '%s\n%s\n' "$required" "$installed" | sort -V | head -n 1) != "$required" ]]; then
-        say "Mise à jour de Rust ($installed, il faut $required)"
-        as_builder rustup update stable --no-self-update >>"$LOG" 2>&1
+        begin "Mise à jour de Rust ($installed, il faut $required)" size "$CACHE/rustup"
+        as_builder rustup update stable --no-self-update >>"$LOG" 2>&1 || return 1
+        finish
     fi
 }
 
@@ -185,7 +191,7 @@ prepare_node() {
         aarch64) machine=arm64 ;;
     esac
 
-    say "Téléchargement de Node.js"
+    begin "Installation de Node.js" size "$CACHE/downloads" "$CACHE/node"
     as_builder rm -rf "$CACHE/downloads" "$CACHE/node"
     as_builder mkdir -p "$CACHE/downloads" "$CACHE/node"
     download "$base/SHASUMS256.txt" "$CACHE/downloads/SHASUMS256.txt" || return 1
@@ -195,6 +201,7 @@ prepare_node() {
         die "L'archive de Node.js téléchargée est abîmée." "Relance la commande."
     as_builder tar -C "$CACHE/node" --strip-components=1 -xJf "$CACHE/downloads/$archive" || return 1
     as_builder sh -c "echo $NODE_LINE > '$CACHE/node/line'; rm -rf '$CACHE/downloads'"
+    finish
 }
 
 memory_mb() { awk '/^(MemTotal|SwapTotal):/ { total += $2 } END { print int(total / 1024) }' /proc/meminfo; }
@@ -209,14 +216,16 @@ add_swap() {
     # Where the account that compiles cannot reach it.
     SWAP_FILE=$ROOT/swap
     rm -f "$SWAP_FILE"
+    begin "Peu de mémoire ici : $missing Mo empruntés au disque le temps de la compilation" size "$SWAP_FILE"
 
     if (umask 077 && dd if=/dev/zero of="$SWAP_FILE" bs=1M count="$missing" status=none) &&
         mkswap "$SWAP_FILE" >/dev/null && swapon "$SWAP_FILE" 2>/dev/null; then
-        say "Peu de mémoire ici : $missing Mo empruntés au disque le temps de la compilation"
+        finish
     else
+        halt
         rm -f "$SWAP_FILE"
         SWAP_FILE=
-        warn "Peu de mémoire ici, et ce serveur refuse un fichier d'échange : la compilation peut échouer."
+        warn "Ce serveur refuse un fichier d'échange : la compilation peut échouer."
     fi
 }
 
@@ -228,16 +237,23 @@ remove_swap() {
 }
 
 show_log_and_die() {
+    halt
     remove_swap
     tail -n 25 "$LOG" >&2 || true
     die "$1" "Le journal complet : $LOG"
+}
+
+# How many libraries the panel is made of on this machine, itself included.
+count_crates() {
+    as_builder sh -c "cd '$BUILD' && cargo tree --locked --edges normal,build --prefix none" 2>>"$LOG" |
+        awk 'NF { print $1, $2 }' | sort -u | wc -l
 }
 
 RELEASE=
 
 # Compile what is in $SOURCE and put it in a new directory of $RELEASES. The panel keeps running meanwhile.
 build_release() {
-    local free jobs processors version
+    local free jobs processors version crates=0
 
     version=$(source_version)
     free=$(df --output=avail -m "$CACHE" | tail -n 1)
@@ -255,9 +271,17 @@ build_release() {
     # The files get the time of the copy: Cargo would take an older one for already compiled.
     tar -C "$SOURCE" --exclude=./.git -cf - . | as_builder tar -C "$BUILD" -xmf -
 
-    say "Préparation de l'interface"
+    begin "Préparation de l'interface" log
     as_builder sh -c "cd '$BUILD' && npm ci --no-audit --no-fund && npm run build" >>"$LOG" 2>&1 ||
         show_log_and_die "L'interface n'a pas pu être préparée."
+    finish
+
+    begin "Téléchargement des bibliothèques" size "$CACHE/cargo"
+    as_builder sh -c "cd '$BUILD' && cargo fetch --locked --target '$(uname -m)-unknown-linux-gnu'" >>"$LOG" 2>&1 ||
+        show_log_and_die "Les bibliothèques n'ont pas pu être téléchargées."
+    # What an earlier build left is not compiled again: the count would never be reached.
+    [[ -d $BUILD/target/release ]] || crates=$(count_crates) || crates=0
+    finish
 
     add_swap
     processors=$(nproc)
@@ -265,10 +289,12 @@ build_release() {
     ((jobs >= 1)) || jobs=1
     ((jobs <= processors)) || jobs=$processors
 
-    say "Compilation du panel, de quelques minutes à une demi-heure selon le serveur"
-    say "Pour la suivre depuis un autre terminal : sudo tail -f $LOG"
+    say "La compilation prend de quelques minutes à une demi-heure selon le serveur."
+    say "Pour en voir le détail depuis un autre terminal : sudo tail -f $LOG"
+    begin "Compilation du panel" crates "$crates"
     as_builder sh -c "cd '$BUILD' && CARGO_TARGET_DIR='$BUILD/target' nice -n 10 cargo build --release --locked --jobs $jobs" \
         >>"$LOG" 2>&1 || show_log_and_die "Le panel n'a pas pu être compilé."
+    finish
     remove_swap
 
     RELEASE=$RELEASES/$(date +%Y%m%d-%H%M%S)-${version:0:8}

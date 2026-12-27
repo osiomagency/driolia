@@ -132,8 +132,10 @@ install_packages() {
     [[ $is_local == yes || $with_proxy == no ]] || packages+=(caddy)
     export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
     (umask 077 && : >"$LOG")
+    begin "Installation de PostgreSQL et des outils de compilation" log
     { apt-get update && apt-get install -y --no-install-recommends "${packages[@]}"; } >>"$LOG" 2>&1 ||
         show_log_and_die "Les paquets ne se sont pas installés."
+    finish
 }
 
 create_accounts() {
@@ -151,6 +153,7 @@ create_accounts() {
 create_database() {
     local password database_port
 
+    begin "Création de la base du panel"
     systemctl enable --quiet --now postgresql
     as_postgres pg_isready --quiet --timeout=30 || die "PostgreSQL ne répond pas." "Regarde : sudo systemctl status postgresql"
 
@@ -173,6 +176,7 @@ SQL
     mv "$CONFIG/driolia.env.new" "$ENV_FILE"
     set_env DATABASE_URL "postgres://$PANEL_USER:$password@127.0.0.1:$database_port/$DATABASE"
     set_env APP_KEY "base64:$(openssl rand -base64 32)"
+    finish
 }
 
 write_settings() {
@@ -271,7 +275,13 @@ create_administrator() {
 
 # --- Installation -------------------------------------------------------------
 
+clean_up() {
+    halt
+    remove_swap
+}
+
 require_root
+trap clean_up EXIT
 check_system
 take_lock
 choose_address
@@ -292,7 +302,6 @@ if is_installed; then
     say "Déjà installé. Pour une nouvelle version : sudo driolia update"
 else
     step "3/5 Panel"
-    trap remove_swap EXIT
     build_release
 fi
 
@@ -300,14 +309,18 @@ step "4/5 Mise en route"
 write_settings
 
 if [[ -n $RELEASE ]]; then
+    begin "Préparation des tables"
     as_panel "$RELEASE" migrate --force >>"$LOG" 2>&1 || show_log_and_die "La base n'a pas pu être préparée."
     use_release "$RELEASE"
+    finish
 fi
 
+begin "Démarrage du panel et de la collecte"
 install_services
 systemctl restart "${SERVICES[@]}"
 is_healthy || die "Le panel ne répond pas." "Regarde les journaux : sudo driolia logs"
-say "Le panel et la collecte tournent, et démarreront avec le serveur"
+finish
+say "Ils démarreront aussi avec le serveur"
 
 step "5/5 Adresse"
 
@@ -320,10 +333,13 @@ elif [[ $with_proxy == no ]]; then
     say "Le panel attend ton proxy sur http://127.0.0.1:$port, pour https://$domain"
 else
     configure_caddy
+    begin "Certificat HTTPS de $domain"
 
     if answers_from_outside; then
+        finish
         say "https://$domain répond"
     else
+        halt
         warn "https://$domain ne répond pas encore."
         warn "Vérifie que ce nom pointe vers ce serveur et que les ports 80 et 443 sont ouverts chez ton hébergeur."
         warn "Le certificat se demandera tout seul ensuite. Pour suivre : sudo journalctl -u caddy -f"

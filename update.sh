@@ -58,8 +58,10 @@ fetch_source() {
         "Règle-le avec : sudo git -C $SOURCE remote set-url origin <adresse>"
     # Without its whole history, git cannot tell which of two versions comes after the other.
     [[ $(git -C "$SOURCE" rev-parse --is-shallow-repository) == false ]] || history=(--unshallow)
+    begin "Recherche d'une nouvelle version"
     trusting_git -C "$SOURCE" fetch --quiet --force --tags --prune "${history[@]}" origin ||
         die "Le dépôt ne répond pas." "Son adresse : $(git -C "$SOURCE" remote get-url origin)"
+    finish
 
     if [[ -n $ref ]]; then
         target=$(git -C "$SOURCE" rev-parse --verify --quiet "refs/remotes/origin/$ref^{commit}" ||
@@ -86,6 +88,7 @@ fetch_source() {
 
 if [[ -z ${DRIOLIA_LOCKED:-} ]]; then
     take_lock
+    trap halt EXIT
 
     if [[ $HERE == "$SOURCE" ]]; then
         fetch_source
@@ -106,17 +109,21 @@ previous=$(readlink -f "$CURRENT")
 
 put_in_place() {
     set -e
+    trap halt EXIT
     install_services
-    say "Sauvegarde de la base"
+    begin "Sauvegarde de la base" size "$BACKUPS"
     systemctl stop "${SERVICES[@]}"
     back_up avant-mise-a-jour
     printf '%s\n' "$BACKUP" >"$BACKUPS/.last"
-    say "Mise à jour de la base"
+    finish
+    begin "Mise à jour des tables"
     as_panel "$RELEASE" migrate --force >>"$LOG" 2>&1
     use_release "$RELEASE"
-    say "Redémarrage"
+    finish
+    begin "Redémarrage"
     systemctl start "${SERVICES[@]}"
     is_healthy
+    finish
 }
 
 go_back() {
@@ -147,6 +154,7 @@ step "Compilation"
 is_done=no
 
 clean_up() {
+    halt
     remove_swap
     [[ $is_done == yes ]] || go_back_to_former_source
 }
