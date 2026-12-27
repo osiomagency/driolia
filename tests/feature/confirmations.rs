@@ -82,6 +82,9 @@ async fn everything_sensitive_asks_first(app: Application) -> laravel::Result<()
         "roles::update",
         "roles::destroy",
         "access_rules::update",
+        "mail_settings::edit",
+        "mail_settings::update",
+        "mail_settings::destroy",
         // Servers
         "servers::update",
         "servers::destroy",

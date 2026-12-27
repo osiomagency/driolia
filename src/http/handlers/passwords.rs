@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use laravel::view::View;
 
 use crate::http::handlers::sessions;
-use crate::mail::password_link::{self, PasswordLink};
+use crate::mail::outbox;
+use crate::mail::password_link::PasswordLink;
 use crate::models::User;
 
 #[laravel::input]
@@ -44,19 +45,23 @@ pub struct NewPassword {
     password: Password,
 }
 
-pub async fn create() -> View {
-    view(
+pub async fn create() -> laravel::Result<View> {
+    Ok(view(
         "auth.forgot-password",
-        data! { mail_is_configured => password_link::mail_is_configured() },
-    )
+        data! { mail_is_configured => outbox::is_configured().await? },
+    ))
 }
 
 /// Send a reset link. The answer is the same whether the account exists or not, and does not
 /// wait for the mail provider: the delay would tell.
 pub async fn store(passwords: Passwords<User>, Valid(form): Valid<ForgottenPassword>) -> laravel::Result<Redirect> {
+    let mailer = outbox::mailer().await?;
+
     passwords
         .send_reset_link_with(&form.email, async |user, token| {
-            mail::to(&user).send_background(PasswordLink::new(&user, &token)?)
+            mail::mailer(&mailer)
+                .to(&user)
+                .send_background(PasswordLink::new(&user, &token)?)
         })
         .await?;
 

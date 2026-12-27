@@ -150,6 +150,7 @@ async fn nothing_shows_what_is_out_of_the_groups_of_the_role(app: Application) -
                 Requirement::Open => true,
                 Requirement::Needs(permission) => !permission.is_panel_wide(),
                 Requirement::NeedsAny(permissions) => permissions.iter().any(|permission| !permission.is_panel_wide()),
+                Requirement::AdminOnly => false,
             };
             let query = match name {
                 name if name.contains("service_logs") || name == "server_services::show" => "?unit=nginx.service",

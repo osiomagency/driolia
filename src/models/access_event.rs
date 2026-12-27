@@ -19,6 +19,8 @@ pub enum AccessEventKind {
     TwoFactorDisabled,
     DeviceSignedOut,
     RulesChanged,
+    /// Whoever reads the e-mails of the panel can open its links to choose a password.
+    MailChanged,
 }
 
 impl AccessEventKind {
@@ -35,6 +37,7 @@ impl AccessEventKind {
             Self::TwoFactorDisabled => "Double authentification désactivée",
             Self::DeviceSignedOut => "Appareil déconnecté",
             Self::RulesChanged => "Règles changées",
+            Self::MailChanged => "Serveur d'e-mails changé",
         }
     }
 }

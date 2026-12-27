@@ -24,6 +24,7 @@ mod guess_limits;
 mod history;
 mod inventory;
 mod login;
+mod mail_settings;
 mod monitors;
 mod notifications;
 mod passkeys;

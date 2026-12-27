@@ -54,6 +54,7 @@ pub(super) async fn about(
         AccessEventKind::PasskeyRemoved => format!("Clé d'accès supprimée du compte de {name}"),
         AccessEventKind::TwoFactorDisabled => format!("Double authentification désactivée sur le compte de {name}"),
         AccessEventKind::RulesChanged => format!("Règles de connexion changées par {name}"),
+        AccessEventKind::MailChanged => format!("Serveur d'e-mails changé par {name}"),
         _ => return Ok(()),
     };
     let detail = detail.map(|detail| format!("{detail}. ")).unwrap_or_default();

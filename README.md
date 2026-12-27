@@ -140,7 +140,7 @@ Pour une version précise : `sudo driolia update --ref v1.2.0`.
 | `sudo driolia panel:user <adresse>` | Créer un administrateur, ou changer un mot de passe |
 | `sudo driolia panel:access --reset` | Oublier des règles de connexion qui bloquent tout le monde |
 
-Les réglages sont dans `/etc/driolia/driolia.env` : envoi des e-mails, connexion par GitHub ou Google, fuseau horaire. Après un changement, lance `sudo driolia restart`.
+Le serveur d'e-mails se règle dans le panel, page « Paramètres ». Les autres réglages sont dans `/etc/driolia/driolia.env` : connexion par GitHub ou Google, fuseau horaire. Après un changement, lance `sudo driolia restart`.
 
 ### Sauvegardes
 

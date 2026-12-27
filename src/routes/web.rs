@@ -7,9 +7,9 @@ use crate::http::handlers::agent::{agent_installs, agent_jobs, agent_reports, ag
 use crate::http::handlers::{
     access_events, access_rules, account_devices, account_passkey_challenges, account_passkeys, account_passwords,
     account_sign_ins, accounts, alert_rules, analytics, api_docs, api_tokens, channel_tests, channels,
-    confirmation_challenges, confirmations, connect, custom_metrics, fleet, monitor_checks, monitors,
-    openapi_documents, passkey_confirmations, passkey_session_challenges, passkey_sessions, passwords, problems,
-    recovery_sessions, registrations, roles, scheduled_command_runs, scheduled_commands, security_reports,
+    confirmation_challenges, confirmations, connect, custom_metrics, fleet, mail_settings, mail_tests, monitor_checks,
+    monitors, openapi_documents, passkey_confirmations, passkey_session_challenges, passkey_sessions, passwords,
+    problems, recovery_sessions, registrations, roles, scheduled_command_runs, scheduled_commands, security_reports,
     server_agents, server_checks, server_commands, server_connections, server_containers, server_fail2ban,
     server_firewall_rules, server_firewalls, server_group_maintenances, server_groups, server_host_keys,
     server_inventories, server_maintenances, server_metric_exports, server_processes, server_reboots,
@@ -220,6 +220,13 @@ pub fn routes(route: &mut Router) {
                 route.get("/access-rules", access_rules::edit);
                 route.put("/access-rules", access_rules::update);
                 route.get("/access-log", access_events::index);
+
+                route.get("/settings/mail", mail_settings::edit);
+                route.put("/settings/mail", mail_settings::update);
+                route.delete("/settings/mail", mail_settings::destroy);
+                route
+                    .post("/settings/mail/test", mail_tests::store)
+                    .middleware(Throttle::per_minute(10).bucket("mail-test"));
             });
 
             route.post("/logout", sessions::destroy);

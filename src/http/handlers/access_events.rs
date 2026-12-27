@@ -30,6 +30,7 @@ impl Family {
                 TwoFactorDisabled,
                 DeviceSignedOut,
                 RulesChanged,
+                MailChanged,
             ],
         }
     }

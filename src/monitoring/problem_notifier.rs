@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::mail::alert::AlertMail;
+use crate::mail::outbox;
 use crate::models::{ChannelType, Monitor, NotificationChannel, Problem, Server, Severity, Source};
 use crate::monitoring::alert_message::AlertMessage;
 
@@ -88,11 +89,7 @@ async fn deliver(channel: &NotificationChannel, message: &AlertMessage) -> Resul
     let token = channel.settings.token.as_deref();
 
     match channel.kind {
-        ChannelType::Email => mail::to(target)
-            .send(AlertMail::from(message))
-            .await
-            .map(|_| ())
-            .map_err(|error| error.to_string()),
+        ChannelType::Email => send_email(target, message).await.map_err(|error| error.to_string()),
         ChannelType::Discord => post(target, None, discord_payload(message)).await,
         ChannelType::Slack => post(target, None, slack_payload(message)).await,
         ChannelType::Telegram => {
@@ -107,6 +104,14 @@ async fn deliver(channel: &NotificationChannel, message: &AlertMessage) -> Resul
         }
         ChannelType::Webhook => post(target, token, webhook_payload(message)).await,
     }
+}
+
+async fn send_email(address: &str, message: &AlertMessage) -> laravel::Result<()> {
+    let mailer = outbox::mailer().await?;
+
+    mail::mailer(mailer).to(address).send(AlertMail::from(message)).await?;
+
+    Ok(())
 }
 
 async fn post(url: &str, token: Option<&str>, payload: Value) -> Result<(), String> {

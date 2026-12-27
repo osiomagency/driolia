@@ -646,7 +646,9 @@ document.querySelectorAll('[data-toggles]').forEach((control) => {
         if (control.type === 'radio' && !control.checked) return;
 
         document.querySelectorAll(control.dataset.toggles).forEach((target) => {
-            target.hidden = control.value !== (target.dataset.when ?? control.dataset.togglesWhen);
+            const shownWhen = (target.dataset.when ?? control.dataset.togglesWhen).split(' ');
+
+            target.hidden = !shownWhen.includes(control.value);
             // The hidden fields of a disabled group are neither required nor sent.
             if (target.matches('fieldset')) target.disabled = target.hidden;
         });

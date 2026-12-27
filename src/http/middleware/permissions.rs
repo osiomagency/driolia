@@ -14,13 +14,15 @@ pub enum Requirement {
     Needs(Permission),
     /// One of them is enough to open the page, which then only shows what goes with those the role has.
     NeedsAny(&'static [Permission]),
+    /// Whoever holds it could take over every account, so no role can be given it.
+    AdminOnly,
 }
 
 use Permission::*;
 use Requirement::*;
 
 /// By handler, without `app::http::handlers::`. The routes of the pages, then those of the API.
-pub const ROUTES: [(&str, Requirement); 156] = [
+pub const ROUTES: [(&str, Requirement); 160] = [
     ("servers::index", Open),
     ("servers::show", Open),
     ("servers::create", Needs(ManageServers)),
@@ -124,6 +126,10 @@ pub const ROUTES: [(&str, Requirement); 156] = [
     ("user_links::store", Needs(ManageUsers)),
     ("access_rules::edit", Needs(ManageUsers)),
     ("access_rules::update", Needs(ManageUsers)),
+    ("mail_settings::edit", AdminOnly),
+    ("mail_settings::update", AdminOnly),
+    ("mail_settings::destroy", AdminOnly),
+    ("mail_tests::store", AdminOnly),
     ("access_events::index", Needs(ManageUsers)),
     ("roles::index", Needs(ManageRoles)),
     ("roles::create", Needs(ManageRoles)),
@@ -218,7 +224,7 @@ fn refusal(rights: &Rights, route: &str) -> Option<String> {
 
     match requirement {
         _ if rights.is_admin() => None,
-        None => Some("Cette page est réservée aux administrateurs.".to_owned()),
+        None | Some((_, AdminOnly)) => Some("Cette page est réservée aux administrateurs.".to_owned()),
         Some((_, Open)) => None,
         Some((_, Needs(permission))) => rights.refusal(&[*permission]),
         Some((_, NeedsAny(permissions))) => rights.refusal(permissions),

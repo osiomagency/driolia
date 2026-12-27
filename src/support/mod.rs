@@ -3,6 +3,7 @@ pub mod chart;
 pub mod collector;
 pub mod fleet_summary;
 pub mod format;
+pub mod network_errors;
 pub mod networks;
 pub mod panel_command;
 pub mod posix;

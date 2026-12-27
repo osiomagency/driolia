@@ -15,7 +15,7 @@ use crate::services::identity::{self, Access, Confirmation, Proof};
 
 /// What asks for a proof of less than `identity::CONFIRMED_MINUTES`, by handler, the way ROUTES names them.
 /// A page is in the list when the forms it holds are: they are then never interrupted.
-pub const CONFIRMED_ROUTES: [&str; 42] = [
+pub const CONFIRMED_ROUTES: [&str; 45] = [
     "account_sign_ins::index",
     "account_sign_ins::update",
     "account_passkey_challenges::store",
@@ -37,6 +37,9 @@ pub const CONFIRMED_ROUTES: [&str; 42] = [
     "roles::update",
     "roles::destroy",
     "access_rules::update",
+    "mail_settings::edit",
+    "mail_settings::update",
+    "mail_settings::destroy",
     "servers::update",
     "servers::destroy",
     "server_connections::update",

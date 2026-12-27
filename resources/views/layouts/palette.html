@@ -41,6 +41,7 @@
                     ["clock", "Commandes programmées", route("scheduled_commands::index"), can.schedule_commands],
                     ["users", "Accès", route("users::index"), can.manage_users],
                     ["shield", "Rôles", route("roles::index"), can.manage_roles],
+                    ["settings", "Paramètres et serveur d'e-mails", route("mail_settings::edit"), is_admin],
                 ]],
                 ["Actions", [
                     ["plus", "Ajouter un serveur", route("servers::create"), can.manage_servers],

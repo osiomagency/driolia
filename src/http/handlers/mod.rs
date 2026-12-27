@@ -19,6 +19,8 @@ pub mod confirmations;
 pub mod connect;
 pub mod custom_metrics;
 pub mod fleet;
+pub mod mail_settings;
+pub mod mail_tests;
 pub mod monitor_checks;
 pub mod monitors;
 pub mod openapi_documents;

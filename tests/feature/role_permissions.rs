@@ -243,8 +243,12 @@ async fn a_role_without_permission_is_refused_everything_that_changes_something(
 
         let response = call(&app, &user, route, &path_of(&route.uri, &ids)).await;
         assert_eq!(response.status(), 403, "{} {}", route.method, route.uri);
+        let reason = match requirement(&route.name) {
+            Some(Requirement::AdminOnly) => "réservée aux administrateurs",
+            _ => "Il manque une permission",
+        };
         assert!(
-            response.text().contains("Il manque une permission"),
+            response.text().contains(reason),
             "{} {} should say what is missing",
             route.method,
             route.uri
@@ -273,6 +277,7 @@ async fn each_permission_opens_its_routes_and_nothing_else(app: Application) -> 
                 Requirement::Open => continue,
                 Requirement::Needs(needed) => needed == permission,
                 Requirement::NeedsAny(needed) => needed.contains(&permission),
+                Requirement::AdminOnly => false,
             };
             // With an id that does not exist, an open route answers 404 and changes nothing.
             let path = path_of(&route.uri, &[]);

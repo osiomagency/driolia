@@ -5,6 +5,7 @@ use laravel::validation::{Rule, Rules, ValidRequest};
 use laravel::view::View;
 use serde::Serialize;
 
+use crate::mail::outbox;
 use crate::models::{ChannelSettings, ChannelType, NotificationChannel, Severity};
 
 #[laravel::input]
@@ -92,8 +93,8 @@ pub async fn index() -> laravel::Result<View> {
             last_error: channel.last_error,
         })
         .collect();
-    let emails_go_nowhere = matches!(laravel::config().mail.default.as_str(), "log" | "array")
-        && channels.iter().any(|channel| channel.kind == ChannelType::Email);
+    let emails_go_nowhere =
+        channels.iter().any(|channel| channel.kind == ChannelType::Email) && !outbox::is_configured().await?;
     let types = ChannelType::ALL.map(|kind| (kind, kind.label()));
     let severities = Severity::ALL.map(|severity| (severity, severity.label()));
 

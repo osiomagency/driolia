@@ -36,6 +36,7 @@ pub async fn share_layout(auth: Auth<User>, rights: Rights, request: Request, ne
     view::share("current_path", request.path());
     view::share("current_user", auth.user().await?);
     view::share("can", rights.map());
+    view::share("is_admin", rights.is_admin());
     view::share("sees_every_server", !rights.is_limited());
     view::share(
         "open_problem_count",

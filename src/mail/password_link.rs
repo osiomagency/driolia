@@ -18,12 +18,3 @@ impl PasswordLink {
         Ok(Self { url })
     }
 }
-
-/// Whether e-mails leave the panel, instead of ending up in its log.
-pub fn mail_is_configured() -> bool {
-    let mail = &laravel::config().mail;
-
-    mail.mailers
-        .get(&mail.default)
-        .is_some_and(|mailer| mailer.driver() != "log")
-}

@@ -5,7 +5,7 @@
 {% include "alerts.tabs" %}
 
 {% if emails_go_nowhere %}
-{% call ui.alert("warn") %}Le panel n'envoie pas encore d'e-mails : renseigne <code class="inline-code">MAIL_MAILER</code> et les réglages <code class="inline-code">MAIL_</code> dans <code class="inline-code">.env</code>.{% endcall %}
+{% call ui.alert("warn") %}Le panel n'envoie pas encore d'e-mails. {% if is_admin %}<a href="{{ route("mail_settings::edit") }}" class="font-medium underline underline-offset-2">Régler le serveur d'e-mails</a>{% else %}Demande à un administrateur de régler le serveur d'e-mails.{% endif %}{% endcall %}
 {% endif %}
 
 {% if not channels %}

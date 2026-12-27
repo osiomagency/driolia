@@ -1,3 +1,4 @@
+use laravel::config::mail::MailerConfig;
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::validation::PasswordRule;
@@ -7,6 +8,8 @@ use crate::config::panel::Panel;
 use crate::http::middleware::{
     add_security_headers, filter_cookies, follow_session, guard_front_door, limit_new_visitors,
 };
+use crate::mail::outbox;
+use crate::mail::smtp::SmtpTransport;
 use crate::models::User;
 use crate::routes;
 use crate::services::identity::Confirmation;
@@ -18,7 +21,13 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_config(|config, _| {
+            config
+                .mail
+                .add_mailer(outbox::PANEL_MAILER, MailerConfig::custom(outbox::PANEL_MAILER));
+        })
         .with_services(|app| {
+            app.mail().extend(outbox::PANEL_MAILER, async |_, _| Ok(SmtpTransport));
             app.instance(PasswordRule::min(12));
             app.instance(Confirmation::Asked);
         })
