@@ -1,0 +1,170 @@
+{# What a PanelView shows, whatever the size it is given. #}
+{% set content = panel.content %}
+{% set fills = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-chart-6"] %}
+{% set level_text = {"ok": "text-ok", "warn": "text-warn", "bad": "text-bad"} %}
+{% set level_fill = {"ok": "bg-ok-fill", "warn": "bg-warn-fill", "bad": "bg-bad-fill"} %}
+{% set level_stroke = {"ok": "stroke-ok-fill", "warn": "stroke-warn-fill", "bad": "stroke-bad-fill"} %}
+{% macro nothing(text) %}
+<p class="flex min-h-0 flex-1 items-center justify-center px-4 pb-3 text-center text-xs text-pretty text-ink-3">{{ text }}</p>
+{% endmacro %}
+{% macro origin_url(origin) -%}
+{{ route("servers::show", origin.server_id, tab="metrics", range=range) if origin.server_id else route("monitors::show", origin.monitor_id, range=range) }}
+{%- endmacro %}
+
+{% if panel.kind == "chart" %}
+{% if not content.chart.lines %}
+{{ nothing("Aucune mesure sur cette période.") }}
+{% else %}
+<div class="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 pb-3">
+    {{ ui.plot(content.chart, (panel.title or "Courbe") ~ ", " ~ period.during, thresholds=content.thresholds, attrs={"class": "min-h-0 flex-1"}) }}
+    <div class="flex shrink-0 justify-between gap-4 text-xs text-ink-3 tabular-nums">
+        <span class="truncate">{{ period.start }}</span>
+        <span class="truncate">{{ period.end }}</span>
+    </div>
+    {% if content.shows_legend %}
+    <ul class="flex max-h-[40%] shrink-0 flex-wrap gap-x-4 gap-y-1 overflow-y-auto text-xs">
+        {% for line in content.chart.lines %}
+        <li class="flex max-w-full items-center gap-1.5">
+            <span class="h-0.5 w-3 shrink-0 rounded-full {{ fills[loop.index0] }}"></span>
+            <span class="truncate text-ink-2" title="{{ line.label }}">{{ line.label }}</span>
+            <span class="shrink-0 font-medium tabular-nums">{{ line.summary.last|unit(content.chart.unit) }}</span>
+        </li>
+        {% endfor %}
+        {% if content.hidden %}<li class="text-ink-3">et {{ content.hidden }} de plus, moins élevé{{ "s" if content.hidden > 1 }}</li>{% endif %}
+    </ul>
+    {% endif %}
+</div>
+{% endif %}
+
+{% elif panel.kind == "stat" %}
+<div class="flex min-h-0 flex-1 items-end gap-4 px-4 pt-1 pb-3">
+    <div class="min-w-0 shrink-0 max-w-[70%]">
+        <p class="truncate text-2xl font-medium tracking-[-0.022em] tabular-nums {{ level_text[content.level] if content.level and content.level != "ok" else "text-ink" }}">{{ content.value|unit(content.unit) }}</p>
+        <p class="truncate text-xs text-ink-3" title="{{ content.caption }}">{{ content.caption }}</p>
+    </div>
+    {% if content.chart.lines %}{{ ui.sparkline(content.chart, (panel.title or "Valeur") ~ ", " ~ period.during, attrs={"class": "h-full! max-h-20 min-h-6 min-w-0 flex-1"}) }}{% endif %}
+</div>
+
+{% elif panel.kind == "gauge" %}
+<div class="flex min-h-0 flex-1 flex-col items-center px-4 pt-1 pb-3">
+    <div class="relative min-h-0 w-full flex-1">
+        {# Half a turn. The length of the arc counts as 100, like the share. #}
+        <svg class="absolute inset-0 size-full" viewBox="0 0 120 66" role="meter" aria-label="{{ panel.title }}" aria-valuemin="0" aria-valuemax="{{ content.ceiling }}" aria-valuenow="{{ content.value or 0 }}" aria-valuetext="{{ content.value|unit(content.unit) }}" fill="none" stroke-linecap="round">
+            <path d="M12 60a48 48 0 0 1 96 0" pathLength="100" class="stroke-line" stroke-width="9" />
+            {% if content.value is not none and content.share > 0 %}
+            <path d="M12 60a48 48 0 0 1 96 0" pathLength="100" class="{{ level_stroke[content.level] if content.level else "stroke-accent" }}" stroke-width="9" stroke-dasharray="{{ content.share }} 200" />
+            {% endif %}
+            {% for threshold in content.thresholds %}
+            <path d="M12 60a48 48 0 0 1 96 0" pathLength="100" class="stroke-surface" stroke-width="9" stroke-linecap="butt" stroke-dasharray="0.8 200" stroke-dashoffset="{{ 0.4 - threshold.position }}" />
+            {% endfor %}
+            <text x="60" y="57" text-anchor="middle" class="fill-ink font-medium tabular-nums" font-size="17" letter-spacing="-0.4">{{ content.value|unit(content.unit) }}</text>
+        </svg>
+    </div>
+    <p class="max-w-full shrink-0 truncate text-xs text-ink-3" title="{{ content.caption }}">{{ content.caption }}</p>
+</div>
+
+{% elif panel.kind == "bars" %}
+{% if not content.rows %}
+{{ nothing("Aucune mesure pour l'instant.") }}
+{% else %}
+<ul class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pt-3 pb-3">
+    {% for row in content.rows %}
+    <li>
+        <div class="flex items-baseline justify-between gap-3 text-xs">
+            <a href="{{ origin_url(row.origin) }}" class="truncate text-ink-2 hover:text-accent" title="{{ row.label }}">{{ row.label }}</a>
+            <span class="shrink-0 font-medium tabular-nums {{ level_text[row.level] if row.level and row.level != "ok" }}">{{ row.value|unit(content.unit) }}</span>
+        </div>
+        <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-sunken" aria-hidden="true">
+            <div class="h-full rounded-full {{ level_fill[row.level] if row.level else "bg-accent" }}" style="width: {{ row.share }}%"></div>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% elif panel.kind == "table" %}
+{% if not content.rows %}
+{{ nothing("Rien à afficher ici.") }}
+{% else %}
+<div class="min-h-0 flex-1 overflow-auto{{ " mt-2" if not is_editing }}">
+    <table class="data-table">
+        <thead class="sticky top-0 bg-surface">
+            <tr>
+                <th scope="col">Nom</th>
+                {% for column in content.columns %}<th scope="col" class="text-right">{{ column }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in content.rows %}
+            <tr>
+                <td class="py-2! whitespace-nowrap">
+                    <a href="{{ origin_url(row.origin) }}" class="flex items-center gap-2.5 font-medium hover:text-accent">{{ ui.status_dot(row.status) }} {{ row.name }}</a>
+                </td>
+                {% for value, unit in row.cells %}<td class="py-2! text-right whitespace-nowrap tabular-nums">{{ value|unit(unit) }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% elif panel.kind == "servers" %}
+{% if not content.servers %}
+{{ nothing("Aucun serveur ici.") }}
+{% else %}
+<ul class="@container min-h-0 flex-1 divide-y divide-line overflow-y-auto{{ " mt-2 border-t border-line" if not is_editing }}">
+    {% for server in content.servers %}
+    <li class="relative flex items-center gap-2.5 px-4 py-2 transition-colors hover:bg-sunken">
+        {{ ui.status_dot(server.status) }}
+        <a href="{{ route("servers::show", server.id) }}" class="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0">{{ server.name }}</a>
+        {% if server.status == "online" %}
+        <span class="shrink-0 text-xs text-ink-2 tabular-nums @max-3xs:hidden" title="Processeur"><span class="text-ink-3">proc.</span> {{ server.cpu|unit("percent") }}</span>
+        <span class="shrink-0 text-xs text-ink-2 tabular-nums @max-2xs:hidden" title="Mémoire"><span class="text-ink-3">mém.</span> {{ server.memory|unit("percent") }}</span>
+        {% else %}
+        <span class="shrink-0 text-xs {{ "font-medium text-bad" if server.status == "offline" else "text-ink-3" }}">{{ server.status|label("status")|lower }}</span>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% elif panel.kind == "monitors" %}
+{% if not content.monitors %}
+{{ nothing("Aucune sonde ici.") }}
+{% else %}
+<ul class="min-h-0 flex-1 divide-y divide-line overflow-y-auto{{ " mt-2 border-t border-line" if not is_editing }}">
+    {% for monitor in content.monitors %}
+    <li class="relative flex items-center gap-2.5 px-4 py-2 transition-colors hover:bg-sunken">
+        {{ ui.status_dot(monitor.status if monitor.is_enabled else "pending") }}
+        <a href="{{ route("monitors::show", monitor.id) }}" class="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0">{{ monitor.name }}</a>
+        <span class="shrink-0 text-xs tabular-nums {{ "font-medium text-bad" if monitor.is_enabled and monitor.status == "offline" else "text-ink-2" }}">
+            {%- if not monitor.is_enabled %}en pause{% elif monitor.status == "online" %}{{ monitor.latency|unit("milliseconds") }}{% else %}{{ monitor.status|label("status")|lower }}{% endif -%}
+        </span>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% elif panel.kind == "problems" %}
+{% if not content.problems %}
+<p class="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 pb-3 text-center text-ink-2">{{ ui.icon("check", attrs={"class": "text-ok"}) }} Aucun problème en cours</p>
+{% else %}
+<ul class="min-h-0 flex-1 divide-y divide-line overflow-y-auto{{ " mt-2 border-t border-line" if not is_editing }}">
+    {% for problem in content.problems %}
+    <li class="relative flex items-start gap-2.5 px-4 py-2 transition-colors hover:bg-sunken">
+        {{ ui.severity_icon(problem.severity, attrs={"class": "mt-0.5"}) }}
+        <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-3">
+                <a href="{{ problem.source_url }}" class="truncate font-medium after:absolute after:inset-0">{{ problem.source_name }}</a>
+                <span class="shrink-0 text-xs text-ink-3">{% if problem.acknowledged_at %}pris en charge{% else %}{{ problem.breached_since|ago }}{% endif %}</span>
+            </div>
+            <p class="truncate text-xs text-ink-2" title="{{ problem.title }}. {{ problem.detail }}">{{ problem.title }}. {{ problem.detail }}</p>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+{% elif panel.kind == "text" %}
+<p class="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-3 break-words whitespace-pre-line">{{ content.text }}</p>
+{% endif %}

@@ -131,6 +131,22 @@
         {{ ui.problem_list(problems) }}
     </section>
     {% endif %}
+
+    {% if agent_updates and agent_updates.available %}
+    {% set many = agent_updates.available > 1 %}
+    {% call ui.state_panel(agent_updates.available ~ (" agents ont" if many else " agent a") ~ " une nouvelle version", "Le reste ne change pas : ni la clé, ni les réglages, ni l'historique.", icon_name="refresh") %}
+    <form method="POST" action="{{ route("agent_updates::store") }}">
+        {{ ui.form_fields() }}
+        <button type="submit" class="btn">{{ "Mettre à jour les " ~ agent_updates.available ~ " agents" if many else "Mettre à jour l'agent" }}</button>
+    </form>
+    {% endcall %}
+    {% endif %}
+    {% if agent_updates and agent_updates.running %}
+    <p class="flex items-center gap-2.5 text-ink-2" role="status">
+        <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-r-transparent" aria-hidden="true"></span>
+        Mise à jour de {{ agent_updates.running }} agent{{ "s" if agent_updates.running > 1 }} en cours
+    </p>
+    {% endif %}
 </div>
 
 <section class="mt-2 flex flex-col gap-3">

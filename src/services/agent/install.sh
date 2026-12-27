@@ -1,17 +1,5 @@
 
 CONFIG_DIR='/etc/driolia-agent'
-LIB_DIR='/usr/local/lib/driolia-agent'
-UNIT_DIR='/etc/systemd/system'
-
-fail() {
-    printf '%s\n' "$*" >&2
-    exit 1
-}
-
-# Remplace le fichier d'un coup : un agent en marche lit encore l'ancien.
-place() {
-    cat > "$1.new" && chmod "$2" "$1.new" && mv "$1.new" "$1" || fail "Impossible d'écrire $1."
-}
 
 create_account() {
     id driolia-agent > /dev/null 2>&1 && return
@@ -24,6 +12,14 @@ create_account() {
 # dans la liste des processus. La réponse est la clé.
 exchange_token() {
     printf 'url = "%s"\n' "$INSTALL_URL" | curl -q -fsS --proto "$PROTOCOL" -m 30 -K - -d ''
+}
+
+# Un réglage de ce serveur, que réinstaller l'agent ne change pas.
+keep_updates_setting() {
+    updates=yes
+    if grep -qs "^UPDATES='no'" "$CONFIG_DIR/config"; then updates=no; fi
+    command -v openssl > /dev/null 2>&1 \
+        || printf '%s\n' "openssl n'est pas installé : le panel ne pourra pas mettre cet agent à jour." >&2
 }
 
 confirm() {
@@ -70,19 +66,19 @@ main() {
 
     umask 022
     mkdir -p "$CONFIG_DIR" "$LIB_DIR" || exit 1
-    write_agent | place "$LIB_DIR/agent.sh" 755
-    write_config | place "$CONFIG_DIR/config" 644
+    keep_updates_setting
+    { write_config && printf "UPDATES='%s'\n" "$updates"; } | place "$CONFIG_DIR/config" 644
     (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "$key" > "$CONFIG_DIR/key.new") || exit 1
     if [ "$MODE" = metrics ]; then
         create_account
-        write_metrics | place "$LIB_DIR/metrics.sh" 755
-        write_inventory | place "$LIB_DIR/inventory.sh" 755
         chown root:driolia-agent "$CONFIG_DIR/key.new" && chmod 640 "$CONFIG_DIR/key.new" || exit 1
     fi
     mv "$CONFIG_DIR/key.new" "$CONFIG_DIR/key" || exit 1
-    write_unit | place "$UNIT_DIR/driolia-agent.service" 644
+    place_files
 
     systemctl daemon-reload
+    systemctl enable driolia-agent-update.path > /dev/null 2>&1
+    systemctl restart driolia-agent-update.path || printf '%s\n' "Les mises à jour de l'agent ne démarrent pas : systemctl status driolia-agent-update.path" >&2
     systemctl enable driolia-agent > /dev/null 2>&1
     systemctl restart driolia-agent || fail "L'agent n'a pas démarré : journalctl -u driolia-agent"
 

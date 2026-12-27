@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use laravel::task;
 
-use super::{caller, plain_text};
+use super::{caller, greeting, plain_text};
 use crate::models::{Connection, Server};
 use crate::services::agent::contact;
 use crate::services::server_monitor;
@@ -30,7 +30,7 @@ pub async fn store(request: Request) -> laravel::Result<StatusCode> {
         laravel::abort!(403, "Ce serveur n'est pas connecté par un agent à accès complet.");
     }
 
-    contact(&agent, request.header("x-agent-version")).await?;
+    contact(&agent, greeting(&request)).await?;
     task::background(async move { server_monitor::check(&mut server).await.map(drop) })?;
 
     Ok(StatusCode::NO_CONTENT)

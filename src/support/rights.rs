@@ -14,6 +14,7 @@ use crate::models::{
     AlertRule, CommandLog, CustomMetric, Monitor, Permission, Problem, Role, ScheduledCommand, Server, ServerGroup,
     User,
 };
+use crate::services::command_guard::CommandLimits;
 use crate::support::scope::Scope;
 
 /// Leaves nobody out: every row matches `is_not_in` of an empty list.
@@ -25,6 +26,7 @@ pub struct Rights {
     pub role_name: String,
     is_admin: bool,
     permissions: Vec<Permission>,
+    refused_commands: Vec<String>,
     /// The only groups it sees, or None when it sees every server, even those without a group.
     group_ids: Option<BTreeSet<i64>>,
 }
@@ -77,6 +79,7 @@ impl Rights {
             role_name: role.name.clone(),
             is_admin: role.id == Role::ADMIN,
             permissions: role.effective_permissions(),
+            refused_commands: role.refused_commands(),
             group_ids: is_limited.then(|| role.server_groups.iter().map(|group| group.id).collect()),
         }
     }
@@ -110,6 +113,22 @@ impl Rights {
         ))
     }
 
+    /// How the commands that this account writes are run.
+    pub fn command_limits(&self) -> CommandLimits {
+        CommandLimits {
+            is_limited: !self.can(Permission::RunAsRoot),
+            blocked: self.refused_commands.clone(),
+        }
+    }
+
+    pub fn refused_commands(&self) -> &[String] {
+        &self.refused_commands
+    }
+
+    pub fn refuses_command(&self, pattern: &str) -> bool {
+        self.refused_commands.iter().any(|refused| refused == pattern)
+    }
+
     /// Whether it only sees the servers of some groups.
     pub fn is_limited(&self) -> bool {
         self.group_ids.is_some()
@@ -140,9 +159,23 @@ impl Rights {
             (Some(groups), Some(others)) => others.is_subset(groups),
         };
 
+        let writes_commands = other.can_any(&[
+            Permission::RunCommands,
+            Permission::ScheduleCommands,
+            Permission::ManageCustomMetrics,
+        ]);
+        let covers_commands = !writes_commands
+            || self
+                .refused_commands
+                .iter()
+                .all(|pattern| other.refuses_command(pattern));
+
         // An administrator also holds the permissions that do not exist yet.
         self.is_admin
-            || (!other.is_admin && covers_groups && other.permissions.iter().all(|permission| self.can(*permission)))
+            || (!other.is_admin
+                && covers_groups
+                && covers_commands
+                && other.permissions.iter().all(|permission| self.can(*permission)))
     }
 
     /// Whether what is in this group, or in none, is within reach.

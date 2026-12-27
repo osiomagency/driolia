@@ -1,0 +1,117 @@
+{% extends "layouts.app" %}
+{% set title = "Modifier un panneau" if panel.id else "Ajouter un panneau" %}
+
+{% block content %}
+{% set back = route("dashboards::show", dashboard.id, edit="1") %}
+{% set kind = old("kind", panel.kind) %}
+{# An unticked checkbox is not submitted: once the form came back, its absence means "no". #}
+{% set shows_legend = old("shows_legend") if old("kind") else not panel.hides_legend %}
+{% set metric_kinds = "chart stat gauge bars table" %}
+{% set scaled_kinds = "chart stat gauge bars" %}
+
+{{ ui.page_header(title, dashboard.name) }}
+
+<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-8">
+    <form method="POST" action="{{ route("dashboard_panels::update", dashboard.id, panel.id) if panel.id else route("dashboard_panels::store", dashboard.id) }}" class="panel overflow-hidden"
+          hx-post="{{ route("dashboard_panel_previews::store", dashboard.id) }}" hx-params="not _method" hx-target="#panel-preview" hx-trigger="load, change delay:100ms, input delay:500ms" hx-sync="this:replace">
+        {{ ui.form_fields("PUT" if panel.id else "POST") }}
+
+        <fieldset class="min-w-0 p-5 sm:p-6">
+            <legend class="float-left mb-1.5 text-sm font-medium">Type de panneau</legend>
+            <div class="clear-both grid grid-cols-3 gap-2">
+                {% for value, label, icon_name in kinds %}
+                <label class="flex cursor-pointer flex-col items-center gap-1.5 rounded-control border border-line-strong px-2 py-3 text-center text-xs font-medium text-ink-2 transition-colors hover:bg-sunken has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+                    <input type="radio" name="kind" value="{{ value }}" class="sr-only" data-toggles="[data-for-kind]"{{ " checked" if value == kind }}>
+                    {{ ui.icon(icon_name, attrs={"class": "size-5"}) }} {{ label }}
+                </label>
+                {% endfor %}
+            </div>
+            {% if error("kind") %}<p class="mt-1.5 text-xs text-bad">{{ error("kind") }}</p>{% endif %}
+        </fieldset>
+
+        <div class="flex flex-col gap-5 border-t border-line p-5 sm:p-6">
+            {{ ui.field("title", "Titre", value=panel.title, hint="Vide : le panneau prend le nom de ce qu'il montre.", attrs={"maxlength": 80, "autocomplete": "off"}) }}
+
+            <fieldset class="contents" data-for-kind data-when="text">
+                <div class="flex flex-col gap-1.5">
+                    <label for="text" class="text-sm font-medium">Texte</label>
+                    <textarea id="text" name="text" rows="5" maxlength="2000" class="input" placeholder="Qui prévenir, où sont les sauvegardes…"{% if error("text") %} aria-invalid="true" aria-describedby="text-help"{% endif %}>{{ old("text", panel.text) }}</textarea>
+                    {{ ui.help("text", error("text"), none) }}
+                </div>
+            </fieldset>
+
+            <fieldset class="contents" data-for-kind data-when="{{ metric_kinds }}">
+                {{ ui.select("metric", "Métrique", groups=metrics, value=panel.metrics[0], attrs={"data-toggles": "[data-for-monitors]", "data-toggles-when": "probe.up probe.latency probe.certificate_days"}) }}
+            </fieldset>
+            <fieldset class="contents" data-for-kind data-when="chart table">
+                {% set has_others = panel.metrics|length > 1 or old("second_metric") or old("third_metric") or old("fourth_metric") %}
+                <details class="group/more"{{ " open" if has_others }}>
+                    <summary class="link inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+                        {{ ui.icon("chevron-right", attrs={"class": "size-3.5 transition-transform group-open/more:rotate-90"}) }} Ajouter d'autres métriques
+                    </summary>
+                    <div class="mt-4 flex flex-col gap-5">
+                        {{ ui.select("second_metric", "Deuxième métrique", groups=metrics, value=panel.metrics[1] if panel.metrics|length > 1 else none, empty="Aucune", hint="Dans une courbe, toutes doivent avoir la même unité.") }}
+                        {{ ui.select("third_metric", "Troisième métrique", groups=metrics, value=panel.metrics[2] if panel.metrics|length > 2 else none, empty="Aucune") }}
+                        {{ ui.select("fourth_metric", "Quatrième métrique", groups=metrics, value=panel.metrics[3] if panel.metrics|length > 3 else none, empty="Aucune") }}
+                    </div>
+                </details>
+            </fieldset>
+
+            <fieldset class="contents" data-for-kind data-when="chart stat gauge bars table servers monitors problems">
+                {{ ui.select("scope", "Serveurs", options=[["dashboard", "Ceux choisis en haut du tableau"], ["all", "Toujours tous les serveurs"]], groups=scopes, value=panel.scope) }}
+            </fieldset>
+            <fieldset class="contents" data-for-kind data-when="{{ metric_kinds }}">
+                <div data-for-monitors hidden>
+                    {{ ui.select("monitor_id", "Sonde", options=monitors, value=panel.monitor_id, empty="Toutes celles de ces serveurs") }}
+                </div>
+                {{ ui.field("instance", "Seulement ce disque, cette interface ou ce conteneur", value=panel.instance, hint="Par exemple / ou eth0. Vide : tous.", attrs={"maxlength": 120, "autocomplete": "off", "spellcheck": "false", "class": "font-mono"}) }}
+            </fieldset>
+        </div>
+
+        <fieldset class="flex min-w-0 flex-col gap-5 border-t border-line p-5 sm:p-6" data-for-kind data-when="{{ metric_kinds }}">
+            <div class="grid gap-5 sm:grid-cols-2">
+                <fieldset class="contents" data-for-kind data-when="chart">
+                    {{ ui.select("combine", "S'il y en a plusieurs, montrer", options=line_choices, value=panel.combine, id="combine-lines") }}
+                </fieldset>
+                <fieldset class="contents" data-for-kind data-when="stat gauge">
+                    {{ ui.select("combine", "S'il y en a plusieurs, montrer", options=figure_choices, value="average" if panel.combine == "each" else panel.combine, id="combine-figure") }}
+                </fieldset>
+                <fieldset class="contents" data-for-kind data-when="stat gauge bars table">
+                    {{ ui.select("calculation", "Valeur à afficher", options=calculations, value=panel.calculation) }}
+                </fieldset>
+                <fieldset class="contents" data-for-kind data-when="chart gauge bars">
+                    {{ ui.field("maximum", "Haut de l'échelle", value=panel.maximum, hint="Vide : choisi d'après les valeurs.", attrs={"inputmode": "decimal", "autocomplete": "off"}) }}
+                </fieldset>
+            </div>
+            <fieldset class="contents" data-for-kind data-when="chart">
+                <label class="flex cursor-pointer items-center gap-2 self-start font-medium">
+                    <input type="checkbox" name="shows_legend" value="1" class="checkbox"{{ " checked" if shows_legend }}> Afficher la légende
+                </label>
+            </fieldset>
+        </fieldset>
+
+        <fieldset class="flex min-w-0 flex-col gap-5 border-t border-line p-5 sm:p-6" data-for-kind data-when="{{ scaled_kinds }}">
+            <div>
+                <h2 class="font-medium">Seuils de couleur</h2>
+                <p class="mt-0.5 text-pretty text-ink-2">Facultatifs, dans l'unité de la métrique. Ils colorent le panneau, mais n'envoient pas d'alerte.</p>
+            </div>
+            <div class="grid gap-5 sm:grid-cols-3">
+                {{ ui.select("worse", "Colorer si elle est", options=operators, value=panel.worse or "above") }}
+                {{ ui.field("warn_at", "Orange à partir de", value=panel.warn_at, attrs={"inputmode": "decimal", "autocomplete": "off"}) }}
+                {{ ui.field("bad_at", "Rouge à partir de", value=panel.bad_at, attrs={"inputmode": "decimal", "autocomplete": "off"}) }}
+            </div>
+        </fieldset>
+
+        <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <a href="{{ back }}" class="btn btn-ghost">Annuler</a>
+            <button type="submit" class="btn btn-primary">{{ "Enregistrer" if panel.id else "Ajouter le panneau" }}</button>
+        </div>
+    </form>
+
+    <section class="flex flex-col gap-2 max-lg:order-first lg:sticky lg:top-6" aria-labelledby="preview-title">
+        <h2 id="preview-title" class="text-sm font-medium">Aperçu</h2>
+        <div id="panel-preview" class="panel flex h-72 min-w-0 flex-col" aria-live="polite"></div>
+        <p class="text-xs text-ink-3">Avec tes vraies mesures. Tu choisiras sa place et sa taille sur le tableau.</p>
+    </section>
+</div>
+{% endblock %}

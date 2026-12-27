@@ -2,16 +2,20 @@
 # Agent Driolia : relie ce serveur au panel en l'appelant lui-même, sans port à ouvrir.
 #
 #   agent.sh              la boucle principale, lancée par systemd
+#   agent.sh update       installe la version signée que l'agent a reçue, lancée par systemd
 #   agent.sh uninstall    retire l'agent de ce serveur
 #
 # Le réglage MODE de /etc/driolia-agent/config décide ici, sur le serveur, de ce qui est permis :
 #   full       demande du travail au panel et l'exécute avec le compte de ce service, root
-#   metrics    n'envoie que ce qu'affichent les sondes posées à l'installation, sans rien lire du panel
+#   metrics    n'envoie que ce qu'affichent les sondes posées sur ce serveur, sans exécuter aucune commande
+#
+# UPDATES='yes' laisse le panel proposer une nouvelle version de l'agent. Elle n'est installée que
+# si elle est plus récente et signée par les auteurs de Driolia, voir « Mise à jour ».
 
 set -u
 umask 077
 
-VERSION='2'
+VERSION='3'
 CONFIG_DIR='/etc/driolia-agent'
 LIB_DIR='/usr/local/lib/driolia-agent'
 RUN_DIR='/run'
@@ -20,6 +24,12 @@ UNIT_DIR='/etc/systemd/system'
 # La sortie d'une commande : au plus tant d'octets, envoyés par morceaux.
 MAX_OUTPUT=2000000
 PIECE=131072
+
+# La taille permise d'une nouvelle version, et le temps qu'elle a pour joindre le panel.
+MAX_RELEASE=1000000
+MAX_START=120
+
+UPDATES=no
 
 request=''
 failures=0
@@ -77,7 +87,7 @@ choose_protocol() {
 # la vérification du certificat, et -K garde la clé hors de la liste des processus.
 panel() {
     exec curl -q -sS --proto "$PROTOCOL" --connect-timeout 10 -K "$CONFIG_DIR/key" \
-        -H "X-Agent-Version: $VERSION" -H 'Content-Type: application/octet-stream' \
+        -H "X-Agent-Version: $VERSION" -H "X-Agent-Updates: $UPDATES" -H 'Content-Type: application/octet-stream' \
         -X POST -w '%{http_code}' "$@"
 }
 
@@ -108,7 +118,7 @@ stop() {
 # Attend avant de réessayer quand le panel n'a pas répondu comme prévu.
 settle() {
     case $STATUS in
-        200 | 204)
+        200 | 202 | 204)
             failures=0
             return 0
             ;;
@@ -141,9 +151,15 @@ serve() {
         # Le panel répond dès qu'il a une commande, au plus tard après 25 secondes.
         ask -m 60 -o next -d '' "$PANEL_URL/agent/jobs"
         settle || continue
+        # La mise à jour attend ce fichier pour savoir que cette version fonctionne.
+        : > accepted
 
         if [ "$STATUS" = 200 ] && ! launch; then
             say "Le panel a envoyé une commande illisible."
+            pause 10
+        elif [ "$STATUS" = 202 ]; then
+            # Même refusée, elle ne doit pas être redemandée sans arrêt.
+            receive_release
             pause 10
         fi
     done
@@ -309,6 +325,9 @@ measure() {
 
         if report metrics "$twice"; then
             twice=0
+            : > accepted
+            # Le panel ne peut rien demander d'autre.
+            if [ "$STATUS" = 202 ]; then receive_release; fi
 
             if [ -z "$inventoried" ] || [ $((started - inventoried)) -ge 3600 ]; then
                 inventoried=$started
@@ -345,14 +364,97 @@ report() {
     settle
 }
 
+# --- Mise à jour ----------------------------------------------------------------------------
+#
+# L'agent ne se remplace pas lui-même : il dépose ce que le panel lui donne dans son dossier.
+# systemd lance alors « update » en root, sans accès au réseau, qui n'en croit rien avant d'avoir
+# vérifié la signature avec la clé posée à l'installation. Le panel n'a pas de quoi signer.
+
+receive_release() {
+    [ "$UPDATES" = yes ] || return
+    ask -m 60 --max-filesize "$MAX_RELEASE" -o release.part -d '' "$PANEL_URL/agent/release"
+    if [ "$STATUS" = 200 ]; then
+        mv release.part release
+    else
+        rm -f release.part
+        say "Le panel n'a pas donné la nouvelle version (code $STATUS)."
+    fi
+}
+
+update() {
+    [ "$(id -u)" -eq 0 ] || fail "Cette commande est lancée par systemd."
+    # shellcheck source=/dev/null
+    . "$CONFIG_DIR/config"
+    cd "$RUN_DIR/driolia-agent-update" || exit 1
+
+    received="$RUN_DIR/driolia-agent-$MODE/release"
+    if [ -f "$received" ] && [ ! -L "$received" ]; then
+        timeout 10 head -c "$MAX_RELEASE" "$received" > received
+    fi
+    # Sans quoi systemd relancerait cette commande sans fin.
+    rm -rf "$RUN_DIR/driolia-agent-full/release" "$RUN_DIR/driolia-agent-metrics/release"
+    [ "$UPDATES" = yes ] || fail "Les mises à jour de l'agent sont coupées sur ce serveur."
+    [ -s received ] || fail "Aucune nouvelle version à installer."
+
+    # La première ligne est la signature du reste.
+    head -n 1 received | openssl base64 -d -A > signature 2>/dev/null
+    tail -n +2 received > release.sh
+    openssl dgst -sha256 -verify "$LIB_DIR/release.pem" -signature signature release.sh > /dev/null 2>&1 \
+        || fail "Signature refusée : cette version ne vient pas des auteurs de Driolia. Rien n'a changé."
+
+    next=$(sed -n '2s/^# version //p' release.sh)
+    case $next in '' | *[!0-9]*) fail "Version illisible. Rien n'a changé." ;; esac
+    [ "$next" -gt "$VERSION" ] || fail "La version $next n'est pas plus récente que la version $VERSION. Rien n'a changé."
+
+    mkdir previous || exit 1
+    cp -p "$LIB_DIR"/* "$UNIT_DIR"/driolia-agent*.* previous/ || fail "Impossible de garder l'ancienne version. Rien n'a changé."
+
+    if MODE=$MODE sh release.sh && start_again; then
+        say "Agent passé de la version $VERSION à la version $next."
+        return
+    fi
+
+    for file in previous/*; do
+        case $file in
+            *.service | *.path) target=$UNIT_DIR ;;
+            *) target=$LIB_DIR ;;
+        esac
+        name=${file##*/}
+        cp -p "$file" "$target/$name.new" && mv "$target/$name.new" "$target/$name"
+    done
+    start_again || :
+    fail "La version $next n'a pas pu joindre le panel : la version $VERSION est remise en place."
+}
+
+# Vrai quand le panel a accepté un appel de l'agent relancé. Les commandes en cours continuent.
+start_again() {
+    systemctl daemon-reload && systemctl stop driolia-agent || return 1
+    rm -f "$RUN_DIR/driolia-agent-$MODE/accepted"
+    systemctl start driolia-agent || return 1
+
+    waited=0
+    while [ "$waited" -lt "$MAX_START" ]; do
+        [ ! -f "$RUN_DIR/driolia-agent-$MODE/accepted" ] || return 0
+        sleep 2
+        waited=$((waited + 2))
+    done
+
+    return 1
+}
+
 # --- Démarrage ------------------------------------------------------------------------------
 
 uninstall() {
     [ "$(id -u)" -eq 0 ] || fail "Lance cette commande en root, ou ajoute sudo devant."
+    if [ -f "$UNIT_DIR/driolia-agent-update.path" ]; then
+        systemctl disable --now driolia-agent-update.path
+        # Une mise à jour en cours remettrait les fichiers.
+        systemctl stop driolia-agent-update.service
+    fi
     systemctl disable --now driolia-agent
-    rm -f "$UNIT_DIR/driolia-agent.service"
+    rm -f "$UNIT_DIR/driolia-agent.service" "$UNIT_DIR/driolia-agent-update.path" "$UNIT_DIR/driolia-agent-update.service"
     systemctl daemon-reload
-    rm -rf "$CONFIG_DIR" "$LIB_DIR" "$RUN_DIR/driolia-agent-full" "$RUN_DIR/driolia-agent-metrics"
+    rm -rf "$CONFIG_DIR" "$LIB_DIR" "$RUN_DIR/driolia-agent-full" "$RUN_DIR/driolia-agent-metrics" "$RUN_DIR/driolia-agent-update"
     if id driolia-agent > /dev/null 2>&1; then userdel driolia-agent; fi
     say "Agent retiré de ce serveur."
 }
@@ -360,6 +462,8 @@ uninstall() {
 start() {
     # shellcheck source=/dev/null
     . "$CONFIG_DIR/config"
+    # Rien ne peut être vérifié sans openssl.
+    command -v openssl > /dev/null 2>&1 || UPDATES=no
     choose_protocol
     trap stop TERM INT HUP
 
@@ -382,6 +486,7 @@ case ${1:-} in
     '') start ;;
     execute) execute "$2" ;;
     check) choose_protocol ;;
+    update) update ;;
     uninstall) uninstall ;;
     *) fail "Commande inconnue : $1" ;;
 esac

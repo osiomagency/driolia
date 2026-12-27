@@ -1,0 +1,6 @@
+{# For the accounts whose commands go through services/command_guard.rs. #}
+{% if not can.run_as_root %}
+{% call ui.alert("info") %}Ton rôle lance ses commandes sous un compte sans droits : tu peux regarder, pas effacer ni modifier le serveur.{% endcall %}
+{% elif not is_admin %}
+{% call ui.alert("info") %}Certaines commandes dangereuses sont bloquées pour ton rôle.{% endcall %}
+{% endif %}

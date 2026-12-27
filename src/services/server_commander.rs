@@ -4,9 +4,10 @@ use laravel::model::{create, update};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::models::{CommandLog, ScheduledCommand, Server, User};
+use crate::services::command_guard::CommandLimits;
 use crate::services::ssh::{CommandResult, ServerConnectionError, ServerConnector};
 
-/// The outer error is a failure of the panel, the inner one a server that cannot be reached.
+/// Run a command of the panel itself, with all its rights. The outer error is a failure of the panel, the inner one a server that cannot be reached.
 pub async fn run(
     server: &Server,
     user: Option<&User>,
@@ -20,7 +21,25 @@ pub async fn run(
     })
     .await?;
 
-    execute(server, log, output).await
+    execute(server, log, &CommandLimits::default(), output).await
+}
+
+/// Run the command that somebody wrote, within the limits of their role.
+pub async fn run_written(
+    server: &Server,
+    user: &User,
+    command: &str,
+    limits: &CommandLimits,
+    output: UnboundedSender<String>,
+) -> laravel::Result<Result<CommandResult, ServerConnectionError>> {
+    let log = create!(CommandLog {
+        server_id: server.id,
+        user_id: user.id,
+        command
+    })
+    .await?;
+
+    execute(server, log, limits, Some(output)).await
 }
 
 /// Run a command at the time it was scheduled for.
@@ -36,17 +55,19 @@ pub async fn run_scheduled(
     })
     .await?;
 
-    execute(server, log, None).await
+    execute(server, log, &scheduled.limits(), None).await
 }
 
 /// Run what the log says, and write there how it went.
 async fn execute(
     server: &Server,
     mut log: CommandLog,
+    limits: &CommandLimits,
     output: Option<UnboundedSender<String>>,
 ) -> laravel::Result<Result<CommandResult, ServerConnectionError>> {
     let connector = laravel::resolve::<dyn ServerConnector>().await?;
-    let result = match connector.run(server, &log.command, output, None).await {
+    let command = limits.command(server, &log.command);
+    let result = match connector.run(server, &command, output, None).await {
         Ok(result) => result,
         Err(error) => {
             update!(log {

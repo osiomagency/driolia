@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -5,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::panel::Panel;
 use crate::models::{Server, ServerGroup};
+use crate::services::command_guard::CommandLimits;
 use crate::support::scope::Scope;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -49,6 +51,12 @@ pub struct ScheduledCommand {
     pub server_id: Option<i64>,
     pub server_group_id: Option<i64>,
     pub user_id: Option<i64>,
+    /// Whether it runs without the rights to change the server, see `limited_shell`.
+    #[default]
+    pub is_limited: bool,
+    /// The patterns refused to whoever wrote it last, at that time.
+    #[default]
+    pub blocked_commands: Json<Vec<String>>,
     pub frequency: Frequency,
     /// "HH:MM", in the timezone of the panel. Only the minutes count when it runs every hour.
     pub time: String,
@@ -71,6 +79,13 @@ pub struct ScheduledCommand {
 }
 
 impl ScheduledCommand {
+    pub fn limits(&self) -> CommandLimits {
+        CommandLimits {
+            is_limited: self.is_limited,
+            blocked: self.blocked_commands.to_vec(),
+        }
+    }
+
     pub fn scope(&self) -> Scope {
         Scope::new(self.server_id, self.server_group_id)
     }

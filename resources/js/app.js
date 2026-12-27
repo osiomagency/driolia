@@ -662,12 +662,20 @@ document.querySelectorAll('[data-toggles]').forEach((control) => {
 document.querySelectorAll('[data-tick-group]').forEach((group) => {
     const button = group.querySelector('[data-tick-all]');
     const boxes = [...group.querySelectorAll('input[type=checkbox]:not(:disabled)')];
+    const count = group.querySelector('[data-tick-count]');
+    const every = group.querySelectorAll('input[type=checkbox]');
     const areAllTicked = () => boxes.every((box) => box.checked);
+    const showCount = () => {
+        const ticked = [...every].filter((box) => box.checked).length;
+
+        if (count) count.textContent = `${ticked} sur ${every.length} ${count.dataset.tickCount}`;
+    };
     const update = () => {
         const verb = areAllTicked() ? 'Tout décocher' : 'Tout cocher';
 
         button.textContent = verb;
         button.setAttribute('aria-label', button.getAttribute('aria-label').replace(/^[^:]+/, `${verb} `));
+        showCount();
     };
 
     button.hidden = boxes.length === 0;
@@ -679,6 +687,7 @@ document.querySelectorAll('[data-tick-group]').forEach((group) => {
     });
     group.addEventListener('change', update);
     if (boxes.length > 0) update();
+    else showCount();
 });
 
 document.querySelectorAll('[data-terminal]').forEach(setUpTerminal);

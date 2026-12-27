@@ -19,6 +19,7 @@
             {% for term, value in [
                 ["Accès", "Complet" if is_full else "Métriques seulement"],
                 ["Version", agent.version or "inconnue"],
+                ["Mises à jour", "Depuis le panel, signées" if agent.takes_updates else "À la main"],
                 ["Dernier contact", agent.contacted_at|ago if agent.contacted_at else "jamais"],
                 ["Clé", "active" if agent.has_key else "révoquée ou pas encore créée"],
             ] %}
@@ -32,8 +33,27 @@
         {% if agent.has_key and agent.is_silent and agent.contacted_at %}
         {% call ui.alert("warn") %}L'agent ne donne plus de nouvelles. Regarde son journal sur le serveur : <code class="inline-code">journalctl -u driolia-agent</code>{% endcall %}
         {% endif %}
-        {% if agent.is_outdated %}
-        {% call ui.alert("warn") %}Cet agent est en version {{ agent.version }}, la version {{ agent.latest_version }} est disponible. Recrée la commande et relance-la sur le serveur.{% endcall %}
+        {% if agent.update == "by_hand" %}
+        {% call ui.alert("warn") %}Cet agent est en version {{ agent.version }}, la version {{ agent.latest_version }} est disponible. L'ancienne continue de marcher. {% if agent.version|int < 3 %}Recrée la commande et relance-la une dernière fois sur le serveur : les versions suivantes n'en auront plus besoin.{% else %}Ce serveur refuse les mises à jour du panel, ou openssl n'y est pas installé : recrée la commande et relance-la sur le serveur.{% endif %}{% endcall %}
+        {% elif agent.update in ["available", "failed"] %}
+        <div class="panel flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6">
+            <p class="min-w-0 flex-1 basis-60 text-pretty" role="status">
+                {% if agent.update == "failed" %}
+                <strong class="font-medium text-warn">La mise à jour n'a pas abouti.</strong> La version {{ agent.version }} continue de tourner. La raison est dans le journal du serveur : <code class="inline-code">journalctl -u driolia-agent-update</code>
+                {% else %}
+                <strong class="font-medium">La version {{ agent.latest_version }} est disponible.</strong> La clé et les réglages ne changent pas.
+                {% endif %}
+            </p>
+            <form method="POST" action="{{ route("server_agent_updates::store", server.id) }}">
+                {{ ui.form_fields() }}
+                <button type="submit" class="btn btn-primary">{{ "Réessayer" if agent.update == "failed" else "Mettre à jour l'agent" }}</button>
+            </form>
+        </div>
+        {% elif agent.update == "running" %}
+        <p class="flex items-center gap-2.5 text-ink-2" role="status" hx-get="{{ route("server_agent_updates::show", server.id) }}" hx-trigger="every 4s" hx-swap="none">
+            <span class="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-r-transparent" aria-hidden="true"></span>
+            Mise à jour de l'agent en cours. Elle prend une à trois minutes, et tu peux quitter cette page.
+        </p>
         {% endif %}
 
         {% if agent.install %}
@@ -43,7 +63,7 @@
         <div class="flex flex-wrap gap-2">
             <form method="POST" action="{{ route("server_agents::store", server.id) }}">
                 {{ ui.form_fields() }}
-                <button type="submit" name="connection" value="{{ server.connection }}" class="btn">{{ ui.icon("refresh") }} {{ "Mettre à jour l'agent" if agent.is_outdated else "Renouveler la clé" }}</button>
+                <button type="submit" name="connection" value="{{ server.connection }}" class="btn">{{ ui.icon("refresh") }} {{ "Recréer la commande" if agent.update == "by_hand" else "Renouveler la clé" }}</button>
             </form>
             <form method="POST" action="{{ route("server_agents::store", server.id) }}">
                 {{ ui.form_fields() }}
@@ -57,8 +77,13 @@
             {% endif %}
         </div>
         <p class="max-w-prose text-xs text-pretty text-ink-3">
+            {% if not agent.takes_updates %}
             Renouveler la clé, mettre à jour l'agent ou changer son accès se fait en relançant la commande d'installation sur le serveur. Rien ne change avant.
-            L'agent ne se met jamais à jour tout seul : le panel ne peut pas remplacer un programme sur ton serveur sans toi.
+            {% else %}
+            Renouveler la clé ou changer l'accès se fait en relançant la commande d'installation sur le serveur. Rien ne change avant.
+            Avant d'installer une nouvelle version de l'agent, le serveur vérifie lui-même qu'elle est plus récente et signée par les auteurs de Driolia, et refuse tout le reste.
+            Pour l'interdire, mets <code class="inline-code">UPDATES='no'</code> dans <code class="inline-code">/etc/driolia-agent/config</code> sur le serveur, puis lance <code class="inline-code">systemctl restart driolia-agent</code>.
+            {% endif %}
         </p>
     </div>
 </section>

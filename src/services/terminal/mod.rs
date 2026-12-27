@@ -81,8 +81,9 @@ pub async fn serve(
     })
     .await?;
     let opener = laravel::resolve::<dyn ShellOpener>().await?;
+    let command = access.limits().session(&server);
     let opened = tokio::select! {
-        opened = opener.open(&server, size) => opened.map_err(|error| error.to_string()),
+        opened = opener.open(&server, size, command.as_deref()) => opened.map_err(|error| error.to_string()),
         () = page_left(&mut socket) => Err("La page a été fermée avant l'ouverture de la session.".to_owned()),
     };
 

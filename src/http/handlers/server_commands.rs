@@ -5,7 +5,9 @@ use serde_json::json;
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 
 use crate::models::{Server, User};
+use crate::services::command_guard::CommandLimits;
 use crate::services::server_commander;
+use crate::support::rights::Rights;
 
 /// Separates the command output from the JSON summary that ends the stream.
 pub const SUMMARY_SEPARATOR: char = '\u{1e}';
@@ -32,21 +34,28 @@ pub struct RunCommand {
 pub async fn store(
     server: Server,
     Authenticated(user): Authenticated<User>,
+    rights: Rights,
     Valid(input): Valid<RunCommand>,
 ) -> Streamed {
-    stream(server, user, input.command)
+    stream(server, user, input.command, rights.command_limits())
 }
 
-pub(super) fn stream(server: Server, user: User, command: String) -> Streamed {
+pub(super) fn stream(server: Server, user: User, command: String, limits: CommandLimits) -> Streamed {
     // In the background, so that the command is still recorded when the browser leaves before it ends.
-    Streamed::channel(async move |client| task::background(run(server, user, command, client)))
+    Streamed::channel(async move |client| task::background(run(server, user, command, limits, client)))
         .with_header("cache-control", "no-cache, no-store")
 }
 
-async fn run(server: Server, user: User, command: String, client: Sender) -> laravel::Result<()> {
+async fn run(
+    server: Server,
+    user: User,
+    command: String,
+    limits: CommandLimits,
+    client: Sender,
+) -> laravel::Result<()> {
     let (output, received) = mpsc::unbounded_channel();
     let (result, ()) = task::join!(
-        server_commander::run(&server, Some(&user), &command, Some(output)),
+        server_commander::run_written(&server, &user, &command, &limits, output),
         relay(received, &client),
     );
 

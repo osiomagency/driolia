@@ -1,0 +1,9 @@
+[Unit]
+Description=Attend une nouvelle version de l'agent Driolia
+
+[Path]
+PathExists=/run/driolia-agent-full/release
+PathExists=/run/driolia-agent-metrics/release
+
+[Install]
+WantedBy=multi-user.target

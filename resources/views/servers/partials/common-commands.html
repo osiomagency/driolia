@@ -5,9 +5,10 @@
     ["Mémoire", "free -h"],
     ["Ports ouverts", "ss -tulpn"],
     ["Dernières connexions", "last -n 15"],
+] + ([
     ["Mises à jour disponibles", sudo ~ "apt-get update -qq && apt list --upgradable"],
     ["Installer les mises à jour", sudo ~ "DEBIAN_FRONTEND=noninteractive apt-get --with-new-pkgs upgrade -y"],
-] %}
+] if is_admin else []) %}
 <div role="group" aria-labelledby="terminal-shortcuts">
     <h2 id="terminal-shortcuts" class="border-b border-line pb-2.5 font-semibold">Commandes courantes</h2>
     <div class="mt-2 -mx-2.5 grid sm:max-xl:grid-cols-2">

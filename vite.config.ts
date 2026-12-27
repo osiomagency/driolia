@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/passkeys.js',
+                'resources/js/dashboard.js',
                 'resources/css/api-docs.css',
                 'resources/js/api-docs.js',
                 'resources/css/terminal.css',

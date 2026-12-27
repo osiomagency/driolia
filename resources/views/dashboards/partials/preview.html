@@ -1,0 +1,8 @@
+{# What the form of a panel describes, or what is missing before it can be drawn. #}
+{% import "components" as ui %}
+{% if reason %}
+<p class="flex flex-1 items-center justify-center px-6 text-center text-pretty text-ink-3">{{ reason }}</p>
+{% else %}
+{% if panel.title %}<h2 class="shrink-0 truncate px-4 pt-3 text-sm font-medium text-ink-2">{{ panel.title }}</h2>{% endif %}
+{% include "dashboards.partials.content" %}
+{% endif %}

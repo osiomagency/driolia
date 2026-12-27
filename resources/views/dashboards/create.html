@@ -1,0 +1,38 @@
+{% extends "layouts.app" %}
+{% set title = "Créer un tableau de bord" %}
+
+{% block content %}
+{{ ui.page_header("Créer un tableau de bord") }}
+
+<form method="POST" action="{{ route("dashboards::store") }}" class="panel max-w-3xl overflow-hidden">
+    {{ ui.form_fields() }}
+    {% set chosen = old("template", "fleet") %}
+
+    <div class="flex flex-col gap-6 p-5 sm:p-6">
+        {{ ui.field("name", "Nom", attrs={"maxlength": 80, "autocomplete": "off", "placeholder": "Production", "required": true, "autofocus": true}) }}
+
+        <fieldset class="min-w-0">
+            <legend class="text-sm font-medium">Point de départ</legend>
+            <div class="mt-1.5 grid gap-3 sm:grid-cols-2">
+                {% for template, label, description in templates %}
+                <label class="flex cursor-pointer items-start gap-3 rounded-control border border-line-strong p-4 transition-colors hover:bg-sunken has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+                    <input type="radio" name="template" value="{{ template }}" class="mt-0.5 size-4 shrink-0 cursor-pointer accent-accent-fill outline-none"{{ " checked" if template == chosen }}>
+                    <span class="min-w-0">
+                        <span class="block font-medium">{{ label }}</span>
+                        <span class="mt-0.5 block text-pretty text-ink-2">{{ description }}</span>
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+            {% if error("template") %}<p class="mt-1.5 text-xs text-bad">{{ error("template") }}</p>{% endif %}
+        </fieldset>
+
+        {% include "dashboards.partials.sharing" %}
+    </div>
+
+    <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+        <a href="{{ route("dashboards::index") }}" class="btn btn-ghost">Annuler</a>
+        <button type="submit" class="btn btn-primary">Créer le tableau</button>
+    </div>
+</form>
+{% endblock %}

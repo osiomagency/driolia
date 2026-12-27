@@ -24,7 +24,13 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Opens shells on the servers connected over SSH. Tests swap in `testing::fake_shells`.
 #[async_trait]
 pub trait ShellOpener: Send + Sync {
-    async fn open(&self, server: &Server, size: ShellSize) -> Result<Shell, ServerConnectionError>;
+    /// `command` runs in place of the shell of the account the panel connects with.
+    async fn open(
+        &self,
+        server: &Server,
+        size: ShellSize,
+        command: Option<&str>,
+    ) -> Result<Shell, ServerConnectionError>;
 }
 
 #[singleton(as = dyn ShellOpener)]
@@ -78,7 +84,12 @@ impl ShellSize {
 
 #[async_trait]
 impl ShellOpener for RusshConnector {
-    async fn open(&self, server: &Server, size: ShellSize) -> Result<Shell, ServerConnectionError> {
+    async fn open(
+        &self,
+        server: &Server,
+        size: ShellSize,
+        command: Option<&str>,
+    ) -> Result<Shell, ServerConnectionError> {
         let timeout: Duration = laravel::config().section::<Panel>().ssh_connect_timeout.into();
         let mut config = client::Config::default();
         config.window_size = OUTPUT_WINDOW;
@@ -86,7 +97,7 @@ impl ShellOpener for RusshConnector {
         let refused = |reason: &str| {
             ServerConnectionError::Failed(format!("{} n'a pas ouvert de terminal : {reason}", server.name))
         };
-        let channel = time::timeout(timeout, start(&connection, size))
+        let channel = time::timeout(timeout, start(&connection, size, command))
             .await
             .map_err(|_| refused("délai dépassé"))?
             .map_err(|error| refused(&reason(&error)))?;
@@ -100,7 +111,11 @@ impl ShellOpener for RusshConnector {
     }
 }
 
-async fn start(connection: &Handle<HostKeyCheck>, size: ShellSize) -> Result<Channel<Msg>, russh::Error> {
+async fn start(
+    connection: &Handle<HostKeyCheck>,
+    size: ShellSize,
+    command: Option<&str>,
+) -> Result<Channel<Msg>, russh::Error> {
     let mut channel = connection.channel_open_session().await?;
     let (columns, rows) = (size.columns.into(), size.rows.into());
 
@@ -114,7 +129,10 @@ async fn start(connection: &Handle<HostKeyCheck>, size: ShellSize) -> Result<Cha
     channel.set_env(false, "LC_CTYPE", "C.UTF-8").await?;
     channel.set_env(false, "COLORTERM", "truecolor").await?;
 
-    channel.request_shell(true).await?;
+    match command {
+        Some(command) => channel.exec(true, command).await?,
+        None => channel.request_shell(true).await?,
+    }
     accepted(&mut channel).await?;
 
     Ok(channel)

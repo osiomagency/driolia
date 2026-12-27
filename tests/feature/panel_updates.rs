@@ -125,7 +125,7 @@ async fn turning_it_off_hides_the_banner_and_stops_the_requests(app: Application
         .acting_as(&admin)
         .await
         .assert_redirect_to("/settings/mail")
-        .assert_session_has("status", "Le panel ne cherchera plus ses nouvelles versions.");
+        .assert_session_has("status", "Réglages des mises à jour enregistrés.");
     app.travel(2.days());
     look_for_updates(&app).await;
     app.post("/settings/updates/check").acting_as(&admin).await;

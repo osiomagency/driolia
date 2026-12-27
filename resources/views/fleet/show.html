@@ -6,6 +6,7 @@
 {% include "fleet.tabs" %}
 
 <p class="max-w-prose text-pretty text-ink-2">Lance la même commande sur plusieurs serveurs en parallèle et compare les sorties.{% if has_metrics_agents %} Les serveurs dont l'agent n'envoie que ses métriques n'apparaissent pas ici.{% endif %}</p>
+{% include "fleet.limited-notice" %}
 
 {% if not servers %}
 {% call ui.empty_state("terminal", "Aucun serveur connecté pour l'instant.") %}

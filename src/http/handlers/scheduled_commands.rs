@@ -171,10 +171,13 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let scope = scope_of(&input, &rights).await?;
     let next_run_at = next_run_of(&input)?;
+    let limits = rights.command_limits();
     let command = create!(ScheduledCommand {
         server_id: scope.server_id(),
         server_group_id: scope.server_group_id(),
         user_id: user.id,
+        is_limited: limits.is_limited,
+        blocked_commands: limits.blocked,
         next_run_at,
         ..input
     })
@@ -226,11 +229,14 @@ pub async fn update(
     let scope = scope_of(&input, &rights).await?;
     let next_run_at = next_run_of(&input)?;
 
-    // Runs are recorded under the name of whoever last decided what they do.
+    // Runs are recorded under the name of whoever last decided what they do, and have the rights of that account.
+    let limits = rights.command_limits();
     update!(command {
         server_id: scope.server_id(),
         server_group_id: scope.server_group_id(),
         user_id: user.id,
+        is_limited: limits.is_limited,
+        blocked_commands: limits.blocked,
         next_run_at,
         ..input
     })

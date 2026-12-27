@@ -1,5 +1,5 @@
 {# Variables: role ([id, name], or none for a new one), is_limited, areas (a list of Area, see handlers/roles.rs),
-   groups (a list of [id, name, is_chosen]), user_count, replacements ([id, name] pairs), default_role_id. #}
+   themes (a list of Theme, same file), added_commands (one per line), groups (a list of [id, name, is_chosen]), user_count, replacements ([id, name] pairs), default_role_id. #}
 {% extends "layouts.app" %}
 {% set title = role[1] if role else "Créer un rôle" %}
 
@@ -8,6 +8,7 @@
 {% set came_back = old("reach") %}
 {% set ticked = old("permissions", [])|map("string")|list if came_back else [] %}
 {% set chosen = old("groups", [])|map("string")|list if came_back else [] %}
+{% set refused = old("refused_commands", [])|map("string")|list if came_back else [] %}
 {% set reach = old("reach", "groups" if is_limited else "all") %}
 {% set choice = "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-control px-2 py-2 transition-colors hover:bg-sunken has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default has-disabled:opacity-60 has-disabled:hover:bg-transparent" %}
 {{ ui.page_header("Modifier " ~ role[1] if role else "Créer un rôle") }}
@@ -72,6 +73,59 @@
             </fieldset>
             {% endfor %}
             <p class="text-xs text-ink-3" data-reach data-when="groups">Les permissions du panel (groupes, canaux, comptes, rôles) demandent de voir tous les serveurs.</p>
+        </div>
+
+        <div class="flex flex-col gap-5 p-5 sm:p-6">
+            <input type="hidden" name="lists_commands" value="1">
+            <div>
+                <h2 class="section-title">Commandes dangereuses</h2>
+                <p class="mt-1 max-w-prose text-pretty text-ink-2">Les commandes cochées sont refusées à ce rôle : dans le terminal, les commandes groupées ou programmées et les métriques personnalisées. Décoche celles qu'il peut lancer.</p>
+            </div>
+
+            <div class="divide-y divide-line overflow-hidden rounded-control border border-line">
+                {% for theme in themes %}
+                <details class="group/theme" data-tick-group>
+                    <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                        {{ ui.icon("chevron-right", attrs={"class": "shrink-0 text-ink-3 transition-transform group-open/theme:rotate-90"}) }}
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium">{{ theme.name }}</span>
+                            <span class="block truncate font-mono text-xs text-ink-3">{{ theme.commands|map(attribute="name")|join(", ") }}</span>
+                        </span>
+                        <span class="shrink-0 text-xs text-ink-3 tabular-nums" data-tick-count="bloquées"></span>
+                    </summary>
+                    <div class="border-t border-line p-1.5">
+                        <div class="flex justify-end">
+                            <button type="button" class="btn btn-ghost btn-small" data-tick-all aria-label="Tout cocher : {{ theme.name }}">Tout cocher</button>
+                        </div>
+                        <div class="grid gap-0.5 sm:grid-cols-2">
+                            {% for command in theme.commands %}
+                            {% set is_refused = not command.is_offered or (command.name in refused if came_back else command.is_refused) %}
+                            <label class="{{ choice }}">
+                                <input type="checkbox" name="refused_commands[]" value="{{ command.name }}" class="checkbox mt-0.5 outline-none"{{ " checked" if is_refused }}{{ " disabled" if not command.is_offered }}>
+                                <span class="min-w-0">
+                                    <span class="block font-mono text-[0.8125rem] font-medium break-words">{{ command.name }}</span>
+                                    <span class="mt-0.5 block text-xs/relaxed text-pretty text-ink-3">{{ command.description }}</span>
+                                    {% if command.patterns|length > 0 %}
+                                    <span class="block truncate font-mono text-xs text-ink-3" title="{{ command.patterns|join(", ") }}">{{ command.patterns|join(", ") }}</span>
+                                    {% endif %}
+                                    {% if not command.is_offered %}<span class="mt-1 block text-xs text-ink-3">Refusée à ton rôle aussi.</span>{% endif %}
+                                </span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </details>
+                {% endfor %}
+            </div>
+
+            <div>
+                <label for="added-commands" class="text-sm font-medium">Autres commandes à bloquer</label>
+                <textarea id="added-commands" name="added_commands" rows="3" class="input mt-1.5 h-auto py-2 font-mono text-[0.8125rem]" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="wp db reset&#10;mon-script*" aria-describedby="added-commands-help"{% if error("added_commands") %} aria-invalid="true"{% endif %}>{{ old("added_commands", added_commands) }}</textarea>
+                <p id="added-commands-help" class="mt-1.5 text-xs text-pretty {{ "text-bad" if error("added_commands") else "text-ink-3" }}">
+                    {%- if error("added_commands") %}{{ error("added_commands") }}{% else %}Une par ligne. <code class="inline-code">rm</code> bloque tout <code class="inline-code">rm</code>, <code class="inline-code">rm -r</code> seulement avec cette option. L'étoile remplace n'importe quoi.{% endif -%}
+                </p>
+            </div>
+            <p class="max-w-prose text-xs text-pretty text-ink-3">Cette liste évite les erreurs et les détours courants. Ce qui protège vraiment le serveur, c'est de ne pas cocher « Lancer des commandes en root » : le rôle travaille alors sous un compte sans droits.</p>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-rail px-5 py-3 sm:px-6">

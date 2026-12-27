@@ -7,6 +7,7 @@
 //! does not offer is left out, never an error.
 
 use crate::models::{CustomMetric, Server};
+use crate::services::command_guard::CommandLimits;
 use crate::support::posix;
 
 /// `timeout` may be missing, and old versions of busybox expect other arguments.
@@ -70,6 +71,10 @@ disks=$(limit 5 df -PTlk 2>/dev/null)
 [ -n "$disks" ] || disks=$(limit 5 df -PTk 2>/dev/null)
 [ -n "$disks" ] || disks=$(limit 5 df -Pk 2>/dev/null)
 printf '%s\n' "$disks"
+# df only sees what is mounted: a ZFS pool also holds volumes, such as the disks of virtual machines.
+if [ -d /proc/spl/kstat/zfs ] && [ -c /dev/zfs ] && has zfs; then
+    section zfs_pools; limit 5 zfs list -Hp -d 0 -o name,used,available 2>/dev/null
+fi
 section inodes
 inodes=$(limit 5 df -Pli 2>/dev/null)
 [ -n "$inodes" ] || inodes=$(limit 5 df -Pi 2>/dev/null)
@@ -195,10 +200,16 @@ pub fn extras(server: &Server, custom_metrics: &[CustomMetric]) -> String {
     let mut script = format!("{PRELUDE}{}{DOCKER_COMMAND}{CONTAINERS}", as_root(server));
 
     for metric in custom_metrics {
+        let limits = metric.limits();
+        let command = if limits == CommandLimits::default() {
+            format!("sh -c {}", posix::quote(&metric.command))
+        } else {
+            limits.command(server, &metric.command)
+        };
+
         script.push_str(&format!(
-            "section custom_{}; limit 10 sh -c {} </dev/null 2>/dev/null | head -c 200\n",
+            "section custom_{}; limit 10 {command} </dev/null 2>/dev/null | head -c 200\n",
             metric.id,
-            posix::quote(&metric.command),
         ));
     }
 

@@ -58,6 +58,14 @@ pub fn percent(used: f64, total: f64) -> i64 {
     (used / total * 100.0).round().clamp(0.0, 100.0) as i64
 }
 
+/// A number typed the French way or not: "62,5" or "62.5".
+pub fn decimal(text: &str) -> Option<f64> {
+    text.replace(',', ".")
+        .parse()
+        .ok()
+        .filter(|number: &f64| number.is_finite())
+}
+
 /// How long ago something happened, for example "il y a 3 min".
 pub fn ago(moment: Timestamp) -> String {
     let seconds = laravel::now().timestamp().as_second() - moment.as_second();

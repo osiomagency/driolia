@@ -71,6 +71,12 @@ fn pattern(pattern: &str) -> Regex {
     Regex::new(pattern).expect("the patterns of this file are valid")
 }
 
+/// The space of a ZFS pool, in bytes, shared by its datasets and its volumes.
+struct Pool {
+    used: f64,
+    free: f64,
+}
+
 /// Which of the two readings of the counters. The first one is only there when no earlier
 /// counters could be compared with.
 #[derive(Clone, Copy)]
@@ -305,8 +311,16 @@ impl ProbeReport {
             .first()
             .is_some_and(|header| header.split_whitespace().nth(1) == Some("Type"));
         let filesystem = if has_type { &*TYPED_FILESYSTEM } else { &*FILESYSTEM };
+        let pools = self.zfs_pools();
         let mut devices = HashSet::new();
         let mut mounts = HashSet::new();
+        let mut add_disk = |name: &str, total: f64, used: f64, free: f64| {
+            add(&format!("disk.total[{name}]"), Some(total));
+            add(&format!("disk.used[{name}]"), Some(used));
+            add(&format!("disk.free[{name}]"), Some(free));
+            // Like df: the space reserved for root counts neither as used nor as free.
+            add(&format!("disk.used_percent[{name}]"), percent(used, used + free));
+        };
 
         for columns in lines.iter().filter_map(|line| filesystem.captures(line)) {
             let (device, mount) = (&columns["device"], &columns["mount"]);
@@ -317,6 +331,14 @@ impl ProbeReport {
             else {
                 continue;
             };
+
+            // The datasets of a ZFS pool share its space, unless a quota leaves them less of it.
+            let pool = device
+                .split('/')
+                .next()
+                .and_then(|name| pools.get_key_value(name))
+                .filter(|(_, pool)| free >= pool.free * 0.99);
+            let device = pool.map_or(device, |(name, _)| name);
 
             // The same device mounted twice is one disk: the first mount is the main one.
             if total == 0.0
@@ -329,11 +351,17 @@ impl ProbeReport {
 
             mounts.insert(mount.to_owned());
 
-            add(&format!("disk.total[{mount}]"), Some(total));
-            add(&format!("disk.used[{mount}]"), Some(used));
-            add(&format!("disk.free[{mount}]"), Some(free));
-            // Like df: the space reserved for root counts neither as used nor as free.
-            add(&format!("disk.used_percent[{mount}]"), percent(used, used + free));
+            match pool {
+                Some((_, pool)) => add_disk(mount, pool.used + pool.free, pool.used, pool.free),
+                None => add_disk(mount, total, used, free),
+            }
+        }
+
+        // A pool may hold volumes only, with nothing mounted.
+        for (name, pool) in &pools {
+            if !devices.contains(name) {
+                add_disk(name, pool.used + pool.free, pool.used, pool.free);
+            }
         }
 
         for columns in self.lines("inodes").filter_map(|line| INODES.captures(line)) {
@@ -341,6 +369,19 @@ impl ProbeReport {
                 add(&format!("disk.inodes_percent[{}]", &columns[2]), decimal(&columns[1]));
             }
         }
+    }
+
+    fn zfs_pools(&self) -> BTreeMap<String, Pool> {
+        self.lines("zfs_pools")
+            .filter_map(|line| {
+                let mut columns = line.split('\t');
+                let name = columns.next()?.to_owned();
+                let used = decimal(columns.next()?)?;
+                let free = decimal(columns.next()?)?;
+
+                (used + free > 0.0).then_some((name, Pool { used, free }))
+            })
+            .collect()
     }
 
     fn read_system(&self, panel_time: i64, add: &mut impl FnMut(&str, Option<f64>)) {
@@ -1075,6 +1116,38 @@ mod tests {
 
         assert_eq!(readings.get("net.in[eth0]"), None);
         assert_eq!(readings["net.out[eth0]"], 50_000.0);
+    }
+
+    #[test]
+    fn a_zfs_pool_is_one_disk_that_also_counts_the_virtual_machines() {
+        let report = ProbeReport::parse(
+            "@@disks
+Filesystem Type 1024-blocks Used Available Capacity Mounted on
+rpool/ROOT/pve-1 zfs 1010000 10000 1000000 1% /
+rpool/data zfs 1000128 128 1000000 1% /rpool/data
+rpool/data/subvol-100-disk-0 zfs 8000 6000 2000 75% /rpool/data/subvol-100-disk-0
+/dev/sda1 ext4 1000 500 500 50% /mnt/usb
+
+@@zfs_pools
+rpool\t3072000000\t1024000000
+tank\t900\t100
+",
+        );
+        let readings = report.readings(None, SERVER_TIME);
+
+        assert_eq!(
+            keys_starting_with(&readings, "disk.used_percent"),
+            [
+                "disk.used_percent[/]",
+                "disk.used_percent[/mnt/usb]",
+                "disk.used_percent[/rpool/data/subvol-100-disk-0]",
+                "disk.used_percent[tank]",
+            ]
+        );
+        assert_eq!(readings["disk.used_percent[/]"], 75.0);
+        assert_eq!(readings["disk.total[/]"], 4_096_000_000.0);
+        assert_eq!(readings["disk.used_percent[/rpool/data/subvol-100-disk-0]"], 75.0);
+        assert_eq!(readings["disk.used_percent[tank]"], 90.0);
     }
 
     #[test]

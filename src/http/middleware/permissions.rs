@@ -22,9 +22,25 @@ use Permission::*;
 use Requirement::*;
 
 /// By handler, without `app::http::handlers::`. The routes of the pages, then those of the API.
-pub const ROUTES: [(&str, Requirement); 162] = [
+pub const ROUTES: [(&str, Requirement); 181] = [
     ("servers::index", Open),
     ("servers::show", Open),
+    ("dashboards::index", Open),
+    ("dashboards::create", Open),
+    ("dashboards::store", Open),
+    ("dashboards::show", Open),
+    ("dashboards::edit", Open),
+    ("dashboards::update", Open),
+    ("dashboards::destroy", Open),
+    ("dashboard_copies::store", Open),
+    ("dashboard_layouts::update", Open),
+    ("dashboard_panels::create", Open),
+    ("dashboard_panels::store", Open),
+    ("dashboard_panels::edit", Open),
+    ("dashboard_panels::update", Open),
+    ("dashboard_panels::destroy", Open),
+    ("dashboard_panel_copies::store", Open),
+    ("dashboard_panel_previews::store", Open),
     ("servers::create", Needs(ManageServers)),
     ("servers::store", Needs(ManageServers)),
     ("servers::update", Needs(ManageServers)),
@@ -43,6 +59,9 @@ pub const ROUTES: [(&str, Requirement); 162] = [
     ("server_agents::show", Needs(ManageServers)),
     ("server_agents::store", Needs(ManageServers)),
     ("server_agents::destroy", Needs(ManageServers)),
+    ("server_agent_updates::show", Needs(ManageServers)),
+    ("server_agent_updates::store", Needs(ManageServers)),
+    ("agent_updates::store", Needs(ManageServers)),
     ("server_connections::update", Needs(ManageServers)),
     ("server_reboots::store", Needs(RebootServers)),
     ("server_commands::store", Needs(RunCommands)),
@@ -288,6 +307,8 @@ async fn is_within_reach(rights: &Rights, parameter: &str, value: &str) -> larav
         }
         // The handler only finds the tokens and the passkeys of the account itself.
         "api_token" | "passkey" => Ok(true),
+        // The handler checks whose dashboard it is, and only draws the servers of the role.
+        "dashboard" | "dashboard_panel" => Ok(true),
         _ => Ok(false),
     }
 }

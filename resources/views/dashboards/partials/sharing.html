@@ -1,0 +1,9 @@
+{# An unticked checkbox is not submitted: once the form came back, its absence means "no". #}
+{% set is_shared = old("is_shared") if old("name") else (dashboard.is_shared if dashboard else false) %}
+<label class="flex cursor-pointer items-start gap-3">
+    <input type="checkbox" name="is_shared" value="1" class="checkbox mt-0.5"{{ " checked" if is_shared }}>
+    <span>
+        <span class="block font-medium">Partager avec tous les comptes du panel</span>
+        <span class="mt-0.5 block text-pretty text-ink-2">Chacun n'y voit que les serveurs de son rôle. Les autres peuvent le dupliquer, pas le modifier.</span>
+    </span>
+</label>

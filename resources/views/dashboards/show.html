@@ -1,0 +1,80 @@
+{% extends "layouts.app" %}
+{% set title = dashboard.name %}
+{# As wide as the screen allows: the panels are there to be seen together. #}
+{% set main_width = "max-w-[120rem]" %}
+
+{% block content %}
+{% set here = route("dashboards::show", dashboard.id, scope=scope, edit="1") if is_editing else route("dashboards::show", dashboard.id, scope=scope) %}
+
+{# On a small screen the panels follow one another, and have no place to be moved to. #}
+{% set hint %}<span class="max-lg:hidden">Glisse un panneau par son titre pour le déplacer, par son coin pour l'agrandir. Tout s'enregistre au fur et à mesure.</span><span class="lg:hidden">Pour déplacer les panneaux, ouvre ce tableau sur un écran plus large.</span>{% endset %}
+
+{% call ui.page_header(dashboard.name, hint if is_editing else none) %}
+{% if is_editing %}
+<a href="{{ route("dashboards::edit", dashboard.id) }}" class="btn">{{ ui.icon("settings") }} Réglages</a>
+{% if not is_full %}<a href="{{ route("dashboard_panels::create", dashboard.id) }}" class="btn">{{ ui.icon("plus") }} Ajouter un panneau</a>{% endif %}
+<a href="{{ route("dashboards::show", dashboard.id, range=range, scope=scope) }}" class="btn btn-primary">Terminer</a>
+{% else %}
+{% if panels %}<button type="button" class="btn" data-fullscreen="#dashboard-stage" hidden>{{ ui.icon("expand") }} Plein écran</button>{% endif %}
+{% if not is_own %}
+<form method="POST" action="{{ route("dashboard_copies::store", dashboard.id) }}">
+    {{ ui.form_fields() }}
+    <button type="submit" class="btn">{{ ui.icon("copy") }} Dupliquer</button>
+</form>
+{% endif %}
+{% if may_change %}<a href="{{ route("dashboards::show", dashboard.id, range=range, scope=scope, edit="1") }}" class="btn btn-primary">{{ ui.icon("pencil") }} Modifier</a>{% endif %}
+{% endif %}
+{% endcall %}
+
+{% if is_editing and is_full %}
+{% call ui.alert("info") %}Ce tableau est plein. Retire un panneau pour en ajouter un autre, ou crée un deuxième tableau.{% endcall %}
+{% endif %}
+
+{% if not panels %}
+{% call ui.empty_state("dashboard", "Ce tableau est vide", "Ajoute une courbe, une valeur, une jauge ou une liste." if may_change else none) %}
+{% if may_change %}<a href="{{ route("dashboard_panels::create", dashboard.id) }}" class="btn btn-primary">Ajouter un panneau</a>{% endif %}
+{% endcall %}
+{% else %}
+<div id="dashboard-stage" class="flex flex-col gap-4 [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-canvas [&:fullscreen]:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        {% if is_filterable %}
+        <form method="GET" class="w-full sm:w-64">
+            {% if current_range %}<input type="hidden" name="range" value="{{ range }}">{% endif %}
+            {% if is_editing %}<input type="hidden" name="edit" value="1">{% endif %}
+            <label for="scope" class="sr-only">Serveurs affichés</label>
+            <select id="scope" name="scope" class="input font-medium" data-submit-on-change>
+                <option value="all">Tous les serveurs</option>
+                {% for group in scopes %}
+                <optgroup label="{{ group.label }}">
+                    {% for option in group.options %}<option value="{{ option[0] }}"{{ " selected" if option[0] == scope }}>{{ option[1] }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+        </form>
+        {% endif %}
+        <div class="ml-auto flex flex-wrap items-center gap-3">
+            {% if not is_live %}
+            <p class="flex h-8 items-center gap-2 rounded-control bg-accent-soft pr-1 pl-3 text-xs font-medium text-accent tabular-nums">
+                {{ period.start }} → {{ period.end }}
+                <a href="{{ route("dashboards::show", dashboard.id, range=range, scope=scope) }}" class="flex size-6 items-center justify-center rounded-sm hover:bg-accent/10" aria-label="Quitter le zoom" title="Quitter le zoom">{{ ui.icon("x", attrs={"class": "size-3.5"}) }}</a>
+            </p>
+            {% endif %}
+            {{ ui.range_switch(current_range, here) }}
+        </div>
+    </div>
+
+    {# While it is being changed, nothing moves by itself. A period in the past does not change either. #}
+    <div id="dashboard-grid" class="dashboard-grid" data-chart-group
+         {% if is_editing %}data-layout-url="{{ route("dashboard_layouts::update", dashboard.id) }}"
+         {% else %}data-zoomable
+         {% if is_live %}hx-get="{{ route("dashboards::show", dashboard.id, range=range, scope=scope) }}" hx-select="#dashboard-grid" hx-swap="outerHTML" hx-trigger="every 60s"{% endif %}
+         {% endif %}>
+        {% for panel in panels %}
+        {% include "dashboards.partials.panel" %}
+        {% endfor %}
+    </div>
+    {% if is_editing %}<p class="sr-only" role="status" data-layout-status></p>{% endif %}
+</div>
+{% endif %}
+{{ vite("resources/js/dashboard.js") }}
+{% endblock %}

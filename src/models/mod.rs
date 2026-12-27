@@ -4,6 +4,7 @@ mod agent_job;
 mod alert_rule;
 mod command_log;
 mod custom_metric;
+mod dashboard;
 mod known_device;
 mod mail_settings;
 mod metric_sample;
@@ -28,6 +29,9 @@ pub use agent_job::{AgentJob, AgentJobOutput, AgentJobState};
 pub use alert_rule::{AlertOperator, AlertRule, AlertRuleFactory, Severity};
 pub use command_log::{CommandLog, CommandLogFactory};
 pub use custom_metric::{CustomMetric, CustomMetricFactory};
+pub use dashboard::{
+    Calculation, Combine, Dashboard, DashboardFactory, DashboardPanel, DashboardPanelFactory, PanelKind, PanelSettings,
+};
 pub use known_device::KnownDevice;
 pub use mail_settings::{MailSettings, MailSettingsFactory, SmtpEncryption};
 pub use metric_sample::{MetricSample, MetricSampleFactory, Reading, Readings, Resolution};

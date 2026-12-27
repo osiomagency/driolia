@@ -1,8 +1,9 @@
-use laravel::db::Condition;
+use laravel::db::{Condition, Json};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::Server;
+use crate::services::command_guard::CommandLimits;
 use crate::support::units::Unit;
 
 /// A command that prints a number, run every minute on one server or on all of them.
@@ -12,6 +13,12 @@ pub struct CustomMetric {
     pub server_id: Option<i64>,
     pub name: String,
     pub command: String,
+    /// Whether it runs without the rights to change the server, see `limited_shell`.
+    #[default]
+    pub is_limited: bool,
+    /// The patterns refused to whoever wrote it last, at that time.
+    #[default]
+    pub blocked_commands: Json<Vec<String>>,
     pub unit: Unit,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -21,6 +28,13 @@ pub struct CustomMetric {
 }
 
 impl CustomMetric {
+    pub fn limits(&self) -> CommandLimits {
+        CommandLimits {
+            is_limited: self.is_limited,
+            blocked: self.blocked_commands.to_vec(),
+        }
+    }
+
     pub fn metric_key(&self) -> String {
         format!("custom.value[{}]", self.id)
     }

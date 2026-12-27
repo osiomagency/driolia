@@ -8,7 +8,7 @@ use laravel::task;
 
 use crate::models::{CommandLog, MetricSample, Monitor, Problem, ProblemState, Resolution, Server};
 use crate::monitoring::{inventory_collector, monitor_checker};
-use crate::services::agent::jobs;
+use crate::services::agent::{jobs, update};
 use crate::services::security_audit::{self, Outcome};
 use crate::services::{scheduled_runner, server_monitor, update_refresher};
 use crate::support::collector;
@@ -38,6 +38,10 @@ fn schedule(schedule: &mut Schedule) {
         .command("updates:refresh")
         .every_five_minutes()
         .without_overlapping_for(30.minutes());
+    schedule
+        .command("agents:update")
+        .every_five_minutes()
+        .without_overlapping_for(5.minutes());
     schedule.command("metrics:prune").hourly();
     schedule.command("access:prune").hourly();
     // Most passes have nothing to do. Not on the hour, when everybody calls GitHub.
@@ -146,6 +150,15 @@ pub async fn refresh_updates(console: &mut Console) -> laravel::Result<()> {
     });
 
     run(refreshes, console).await;
+
+    Ok(())
+}
+
+/// Offer the agents the version that comes with this panel, a few at a time.
+#[command("agents:update")]
+pub async fn update_agents(console: &mut Console) -> laravel::Result<()> {
+    let count = update::request_due().await?;
+    console.success(format!("Mise à jour demandée à {count} agent(s)."));
 
     Ok(())
 }

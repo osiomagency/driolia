@@ -251,7 +251,7 @@ async fn the_settings_show_the_state_of_the_agent_but_never_its_hash(app: Applic
         .assert_see("Dernier contact")
         .assert_see("Cet agent est en version 0")
         .assert_see("agent.sh uninstall")
-        .assert_see("ne se met jamais à jour tout seul")
+        .assert_see("une dernière fois")
         .assert_dont_see(&"f0".repeat(32));
 
     Ok(())
@@ -277,9 +277,9 @@ async fn the_installers_are_valid_in_every_shell(_app: Application) -> laravel::
             .skip(1)
             .filter_map(|part| part.split_once("FIN_DU_FICHIER_DRIOLIA\n"))
             .map(|(file, _)| file)
-            .filter(|file| !file.starts_with("[Unit]"))
+            .filter(|file| !file.starts_with("[Unit]") && !file.starts_with("-----BEGIN"))
             .collect();
-        assert_eq!(parts.len(), if connection == Connection::Agent { 2 } else { 4 });
+        assert_eq!(parts.len(), 4);
         parts.push(&script);
 
         for (index, part) in parts.iter().enumerate() {

@@ -4,6 +4,7 @@ use laravel::time::Timestamp;
 use serde::{Serialize, Serializer};
 
 use crate::models::{ServerGroup, User};
+use crate::support::dangerous_commands::Dangerous;
 
 /// What a role may allow. The state of the servers is not in the list: every account sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -12,6 +13,7 @@ pub enum Permission {
     DeleteServers,
     RunCommands,
     ScheduleCommands,
+    RunAsRoot,
     ReadCommandHistory,
     ControlServices,
     ReadLogs,
@@ -37,7 +39,12 @@ impl Permission {
         ("Serveurs", &[Self::ManageServers, Self::DeleteServers]),
         (
             "Commandes",
-            &[Self::RunCommands, Self::ScheduleCommands, Self::ReadCommandHistory],
+            &[
+                Self::RunCommands,
+                Self::ScheduleCommands,
+                Self::RunAsRoot,
+                Self::ReadCommandHistory,
+            ],
         ),
         ("Services et Docker", &[Self::ControlServices, Self::ReadLogs]),
         ("Système", &[Self::InstallUpdates, Self::RebootServers]),
@@ -79,6 +86,7 @@ impl Permission {
             Self::DeleteServers => "delete_servers",
             Self::RunCommands => "run_commands",
             Self::ScheduleCommands => "schedule_commands",
+            Self::RunAsRoot => "run_as_root",
             Self::ReadCommandHistory => "read_command_history",
             Self::ControlServices => "control_services",
             Self::ReadLogs => "read_logs",
@@ -109,6 +117,7 @@ impl Permission {
             Self::DeleteServers => "Retirer des serveurs",
             Self::RunCommands => "Utiliser le terminal et la commande groupée",
             Self::ScheduleCommands => "Gérer les commandes programmées",
+            Self::RunAsRoot => "Lancer des commandes en root",
             Self::ReadCommandHistory => "Voir l'historique des commandes",
             Self::ControlServices => "Démarrer, arrêter et redémarrer les services",
             Self::ReadLogs => "Lire les journaux",
@@ -133,8 +142,13 @@ impl Permission {
         match self {
             Self::ManageServers => "Leur nom, leur groupe, leur adresse et leur connexion au panel.",
             Self::DeleteServers => "Leur historique est effacé avec eux.",
-            Self::RunCommands => "N'importe quelle commande, sur un ou plusieurs serveurs.",
-            Self::ScheduleCommands => "N'importe quelle commande, lancée par le panel à heure fixe.",
+            Self::RunCommands => {
+                "Sous un compte sans droits, qui regarde mais ne peut ni effacer ni modifier le serveur."
+            }
+            Self::ScheduleCommands => "Lancées par le panel à heure fixe, sous le même compte sans droits.",
+            Self::RunAsRoot => {
+                "Avec les droits du compte de connexion. Seule la liste des commandes dangereuses, plus bas, l'arrête encore : une personne décidée peut la contourner."
+            }
             Self::ReadCommandHistory => "Les commandes lancées et leur résultat, qui peuvent contenir des secrets.",
             Self::ControlServices => "Les conteneurs Docker aussi.",
             Self::ReadLogs => "Ceux des services et des conteneurs, qui peuvent contenir des secrets.",
@@ -147,7 +161,7 @@ impl Permission {
             Self::ManageMaintenance => "Suspendre les alertes d'un serveur ou d'un groupe.",
             Self::ManageMonitors => "Les sites et les ports que le panel appelle.",
             Self::ManageAlertRules => "Ce qui déclenche une alerte.",
-            Self::ManageCustomMetrics => "Chacune lance une commande chaque minute.",
+            Self::ManageCustomMetrics => "Chacune lance une commande chaque minute, sous le même compte sans droits.",
             Self::ManageGroups => "Les créer et choisir leurs serveurs.",
             Self::ManageChannels => "Où partent les alertes de tout le panel.",
             Self::ManageUsers => "Seulement ceux qui n'ont pas plus de droits.",
@@ -155,12 +169,10 @@ impl Permission {
         }
     }
 
-    /// Whoever runs the command of their choice can do everything else on the server.
+    /// Whoever runs the command of their choice as root can do everything else on the server. Without `RunAsRoot`,
+    /// the commands go through `limited_shell`.
     pub fn gives_full_control(self) -> bool {
-        matches!(
-            self,
-            Self::RunCommands | Self::ScheduleCommands | Self::ManageCustomMetrics | Self::ManageSshAccess
-        )
+        matches!(self, Self::RunAsRoot | Self::ManageSshAccess)
     }
 
     /// What concerns the whole panel, and so never fits a role limited to some groups.
@@ -189,6 +201,12 @@ pub struct Role {
     /// Whether it only sees the servers of its groups.
     #[default]
     pub is_limited: bool,
+    /// The names of the `dangerous_commands` it may run all the same: those the panel learns later stay refused.
+    #[default]
+    pub allowed_commands: Json<Vec<String>>,
+    /// The patterns it refuses on top of them.
+    #[default]
+    pub blocked_commands: Json<Vec<String>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -216,6 +234,20 @@ impl Role {
             Self::VIEWER => "viewer",
             _ => "custom",
         }
+    }
+
+    /// The patterns that its accounts may not run. Administrators run everything.
+    pub fn refused_commands(&self) -> Vec<String> {
+        if self.id == Self::ADMIN {
+            return Vec::new();
+        }
+
+        Dangerous::all()
+            .filter(|command| !self.allowed_commands.iter().any(|name| name == command.name))
+            .flat_map(Dangerous::patterns)
+            .map(str::to_owned)
+            .chain(self.blocked_commands.iter().cloned())
+            .collect()
     }
 
     /// What it really allows, whatever its row says.

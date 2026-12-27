@@ -26,6 +26,7 @@
             {% for heading, entries in [
                 ["Pages", [
                     ["grid", "Vue d'ensemble", route("servers::index"), true],
+                    ["dashboard", "Tableaux de bord", route("dashboards::index"), true],
                     ["alert", "Problèmes", route("problems::index"), true],
                     ["chart", "Analyses", route("analytics::index"), true],
                     ["activity", "Sondes", route("monitors::index"), true],
@@ -44,6 +45,7 @@
                     ["settings", "Paramètres et serveur d'e-mails", route("mail_settings::edit"), is_admin],
                 ]],
                 ["Actions", [
+                    ["dashboard", "Créer un tableau de bord", route("dashboards::create"), true],
                     ["plus", "Ajouter un serveur", route("servers::create"), can.manage_servers],
                     ["terminal", "Lancer une commande groupée", route("fleet::show"), can.run_commands],
                 ]],

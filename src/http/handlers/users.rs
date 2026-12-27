@@ -10,7 +10,7 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::http::handlers::user_links;
-use crate::models::{Role, User};
+use crate::models::{Dashboard, Role, User};
 use crate::services::panel_access::{self, ListedEmail};
 use crate::support::format;
 use crate::support::rights::Rights;
@@ -169,6 +169,13 @@ pub async fn destroy(Authenticated(current): Authenticated<User>, user: User) ->
         let user = User::find(user.id).await?.or_abort(404)?;
         ensure_manageable(&Rights::now(&current).await?, &user).await?;
         ensure_not_the_last_administrator(&user).await?;
+
+        // Nobody could open them any more. The shared ones stay, for those who use them.
+        Dashboard::query()
+            .filter(Dashboard::user_id.eq(user.id))
+            .filter(Dashboard::is_shared.eq(false))
+            .delete()
+            .await?;
 
         user.delete().await
     })

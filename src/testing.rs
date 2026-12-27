@@ -166,6 +166,8 @@ pub struct FakeShells {
 pub struct FakeShell {
     pub server_id: i64,
     pub size: ShellSize,
+    /// None for the shell of the account itself.
+    pub command: Option<String>,
     pub input: mpsc::Receiver<ShellInput>,
     pub output: mpsc::Sender<ShellOutput>,
 }
@@ -204,7 +206,12 @@ impl FakeShells {
 
 #[async_trait]
 impl ShellOpener for FakeShellOpener {
-    async fn open(&self, server: &Server, size: ShellSize) -> Result<Shell, ServerConnectionError> {
+    async fn open(
+        &self,
+        server: &Server,
+        size: ShellSize,
+        command: Option<&str>,
+    ) -> Result<Shell, ServerConnectionError> {
         if let Some(error) = self.refusal.lock().unwrap().clone() {
             return Err(error);
         }
@@ -214,6 +221,7 @@ impl ShellOpener for FakeShellOpener {
         let _ = self.opened.send(FakeShell {
             server_id: server.id,
             size,
+            command: command.map(str::to_owned),
             input,
             output,
         });

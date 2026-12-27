@@ -467,12 +467,19 @@ async fn losing_the_right_to_the_server_closes_the_terminal(app: Application) ->
 
     for (loss, message) in [
         ("permission", None),
+        (
+            "root",
+            Some("Les commandes permises à ton rôle ont changé. Ouvre une nouvelle session."),
+        ),
         ("scope", Some("Tu n'as plus accès à ce serveur.")),
         ("agent", Some("Tu n'as plus accès à ce serveur.")),
         ("server", Some("Tu n'as plus accès à ce serveur.")),
         ("account", Some("Ce compte n'est plus autorisé à utiliser le panel.")),
     ] {
-        let mut role = Role::factory().allowing(&[Permission::RunCommands]).create().await?;
+        let mut role = Role::factory()
+            .allowing(&[Permission::RunCommands, Permission::RunAsRoot])
+            .create()
+            .await?;
         let user = User::factory().with_role(&role).create().await?;
         let server = Server::factory().create().await?;
         let panel = Panel::start(&app, &user).await?;
@@ -484,6 +491,12 @@ async fn losing_the_right_to_the_server_closes_the_terminal(app: Application) ->
             "permission" => {
                 update!(role {
                     permissions: Vec::<String>::new()
+                })
+                .await?
+            }
+            "root" => {
+                update!(role {
+                    permissions: vec!["run_commands".to_owned()]
                 })
                 .await?
             }
@@ -504,6 +517,29 @@ async fn losing_the_right_to_the_server_closes_the_terminal(app: Application) ->
             assert_eq!(news["message"], message, "{loss}");
         }
         assert_shell_closed(shell).await;
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_terminal_only_opens_as_root_with_the_permission(app: Application) -> laravel::Result<()> {
+    let mut shells = fake_shells(&app);
+    let server = Server::factory().create().await?;
+
+    for (permissions, is_limited) in [
+        (&[Permission::RunCommands][..], true),
+        (&[Permission::RunCommands, Permission::RunAsRoot], false),
+    ] {
+        let role = Role::factory().allowing(permissions).create().await?;
+        let user = User::factory().with_role(&role).create().await?;
+        let mut page = Panel::start(&app, &user).await?.open(&server).await;
+        let shell = shells.opened().await;
+        page.assert_opened().await;
+
+        let command = shell.command.as_deref().unwrap_or_default();
+        assert_eq!(command.contains("setpriv --reuid=61100"), is_limited);
+        assert!(command.contains("--rcfile"));
     }
 
     Ok(())

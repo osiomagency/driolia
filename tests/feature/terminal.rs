@@ -11,6 +11,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use app::http::handlers::server_commands::{self, RunCommand};
 use app::models::{CommandLog, Server, User};
 use app::services::ssh::{CommandResult, ServerConnectionError, ServerConnector};
+use app::support::rights::Rights;
 use app::testing::fake_ssh;
 
 fn commands_url(server: &Server) -> String {
@@ -223,7 +224,8 @@ async fn a_command_is_recorded_even_when_the_browser_leaves_before_its_end(app: 
         command: "long".to_owned(),
     };
 
-    let response = server_commands::store(server, Authenticated(user), Valid(input))
+    let rights = Rights::of(&user).await?;
+    let response = server_commands::store(server, Authenticated(user), rights, Valid(input))
         .await
         .into_response();
     connector.started.notified().await;

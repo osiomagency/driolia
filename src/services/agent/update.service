@@ -1,0 +1,24 @@
+[Unit]
+Description=Mise à jour signée de l'agent Driolia
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/driolia-agent/agent.sh update
+TimeoutStartSec=10min
+RuntimeDirectory=driolia-agent-update
+RuntimeDirectoryMode=0700
+UMask=0022
+Nice=15
+
+# En root, mais sans réseau, et sans rien pouvoir écrire d'autre que les fichiers de l'agent.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ReadWritePaths=/usr/local/lib/driolia-agent /etc/systemd/system /run
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes

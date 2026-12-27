@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use crate::http::handlers::agent::agent_installs;
 use crate::models::{Connection, Server, ServerAgent};
+use crate::services::agent::update::{self, UpdateState};
 use crate::services::agent::{files, jobs, keys};
 use crate::services::connect_script::is_reachable_from_servers;
 use crate::services::ssh;
@@ -23,7 +24,9 @@ pub struct AgentState {
     pub has_key: bool,
     pub version: Option<String>,
     pub latest_version: &'static str,
-    pub is_outdated: bool,
+    /// Whether its server accepts the signed updates.
+    pub takes_updates: bool,
+    pub update: UpdateState,
     pub contacted_at: Option<Timestamp>,
     pub is_silent: bool,
     /// None without a link that still works.
@@ -63,7 +66,8 @@ pub async fn state(server: &Server) -> laravel::Result<AgentState> {
 
     Ok(AgentState {
         has_key: agent.is_some_and(|agent| agent.key_hash.is_some()),
-        is_outdated: version.as_deref().is_some_and(|version| version != files::VERSION),
+        takes_updates: agent.is_some_and(|agent| agent.takes_updates),
+        update: agent.map(update::state).unwrap_or_default(),
         version,
         latest_version: files::VERSION,
         contacted_at: agent.and_then(|agent| agent.contacted_at),
@@ -93,6 +97,7 @@ pub async fn open_link(server: &Server, connection: Connection) -> laravel::Resu
         None => {
             create!(ServerAgent {
                 server_id: server.id,
+                takes_updates: false,
                 install_token: token,
                 install_connection: connection,
                 install_expires_at: expires_at,
@@ -126,6 +131,10 @@ pub async fn exchange(agent: &ServerAgent) -> laravel::Result<Option<String>> {
                 key_hash: &key_hash,
                 version: None::<String>,
                 contacted_at: None::<Timestamp>,
+                takes_updates: false,
+                update_version: None::<String>,
+                update_requested_at: None::<Timestamp>,
+                update_sent_at: None::<Timestamp>,
                 install_token: None::<String>,
                 install_connection: None::<Connection>,
                 install_expires_at: None::<Timestamp>,

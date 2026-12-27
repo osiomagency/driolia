@@ -8,6 +8,7 @@ use url::Url;
 use crate::models::{Server, User};
 use crate::services::ssh::ShellSize;
 use crate::services::terminal::{self, Access};
+use crate::support::rights::Rights;
 
 /// The size of the terminal in the page, in characters.
 #[laravel::query]
@@ -26,6 +27,7 @@ pub async fn show(
     server: Server,
     Authenticated(user): Authenticated<User>,
     session: Session,
+    rights: Rights,
     Query(size): Query<TerminalQuery>,
     upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
     request: Request,
@@ -52,7 +54,7 @@ pub async fn show(
         laravel::abort!(403, "Un terminal ne s'ouvre que depuis les pages du panel.");
     }
 
-    let access = Access::new(&user, &session, &server);
+    let access = Access::new(&user, &session, &server, &rights);
     let size = ShellSize::new(size.columns, size.rows);
     let (sender, socket) = oneshot::channel();
     let response = upgrade

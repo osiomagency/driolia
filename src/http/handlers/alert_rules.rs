@@ -5,7 +5,8 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::models::{AlertOperator, AlertRule, Severity};
-use crate::monitoring::metric_catalog::{ChoiceGroup, MetricCatalog};
+use crate::monitoring::metric_catalog::MetricCatalog;
+use crate::support::format;
 use crate::support::rights::Rights;
 use crate::support::scope::{self, KnownScope, Scope};
 use crate::support::units::Unit;
@@ -24,21 +25,11 @@ impl ValidationRule for KnownMetric {
     }
 }
 
-/// A number typed the French way or not: "62,5" or "62.5".
 struct Decimal;
-
-impl Decimal {
-    fn parse(text: &str) -> Option<f64> {
-        text.replace(',', ".")
-            .parse()
-            .ok()
-            .filter(|number: &f64| number.is_finite())
-    }
-}
 
 impl ValidationRule for Decimal {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        match field.value.and_then(|value| value.as_str()).and_then(Self::parse) {
+        match field.value.and_then(|value| value.as_str()).and_then(format::decimal) {
             Some(_) => Ok(()),
             None => Err(field.reject("Le seuil doit être un nombre.")),
         }
@@ -80,7 +71,7 @@ pub struct AlertRuleForm {
 
 impl AlertRuleForm {
     fn threshold(&self) -> f64 {
-        Decimal::parse(&self.threshold).unwrap_or_default()
+        format::decimal(&self.threshold).unwrap_or_default()
     }
 
     async fn scope(&self, rights: &Rights) -> laravel::Result<Scope> {
@@ -267,22 +258,7 @@ pub async fn destroy(rule: AlertRule) -> laravel::Result<Redirect> {
 
 async fn form(rule: RuleFields, rights: &Rights) -> laravel::Result<View> {
     let catalog = MetricCatalog::of(rights).await?;
-    let metrics: Vec<_> = catalog
-        .choices(true)
-        .into_iter()
-        .map(|group| ChoiceGroup {
-            label: group.label,
-            options: group
-                .options
-                .into_iter()
-                .map(|(name, label)| {
-                    let label = format!("{label} ({})", catalog.describe(&name).unit.symbol());
-
-                    (name, label)
-                })
-                .collect(),
-        })
-        .collect();
+    let metrics = catalog.choices_with_units();
     let scopes = scope::choices(rights).await?;
     let operators = AlertOperator::ALL.map(|operator| (operator, operator.label()));
     let severities = Severity::ALL.map(|severity| (severity, severity.label()));

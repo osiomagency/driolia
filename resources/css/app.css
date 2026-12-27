@@ -1,6 +1,7 @@
 @import 'tailwindcss' source('../views');
 
 @source '../js/app.js';
+@source '../js/dashboard.js';
 
 /*
  * Design tokens. Every color is named after its role and carries its light and
@@ -263,6 +264,32 @@
 
     .data-table tbody tr + tr {
         @apply border-t border-line;
+    }
+
+    /*
+     * The panels of a dashboard. Their place, --x --y --w --h, is in columns and rows of src/support/grid.rs. On a phone
+     * they follow one another, on a tablet by two.
+     */
+    .dashboard-grid {
+        @apply grid gap-4 sm:grid-cols-2 lg:grid-cols-12;
+        grid-auto-rows: 3.5rem;
+    }
+
+    .dashboard-panel {
+        grid-row: span var(--h);
+    }
+
+    @variant sm {
+        .dashboard-panel {
+            grid-column: span var(--half);
+        }
+    }
+
+    @variant lg {
+        .dashboard-panel {
+            grid-column: calc(var(--x) + 1) / span var(--w);
+            grid-row: calc(var(--y) + 1) / span var(--h);
+        }
     }
 
     /* Terminals stay dark in both themes. */

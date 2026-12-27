@@ -1,0 +1,30 @@
+{% extends "layouts.app" %}
+{% set title = "Réglages de " ~ dashboard.name %}
+
+{% block content %}
+{{ ui.page_header("Réglages du tableau", dashboard.name) }}
+
+<div class="flex max-w-3xl flex-col gap-4">
+    <form method="POST" action="{{ route("dashboards::update", dashboard.id) }}" class="panel overflow-hidden">
+        {{ ui.form_fields("PUT") }}
+
+        <div class="flex flex-col gap-6 p-5 sm:p-6">
+            <div class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                {{ ui.field("name", "Nom", value=dashboard.name, attrs={"maxlength": 80, "autocomplete": "off", "required": true}) }}
+                {{ ui.select("range", "Période à l'ouverture", options=ranges, value=dashboard.range) }}
+            </div>
+            {% include "dashboards.partials.sharing" %}
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-line bg-rail px-5 py-3 sm:px-6">
+            <a href="{{ route("dashboards::show", dashboard.id) }}" class="btn btn-ghost">Annuler</a>
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </form>
+
+    <form method="POST" action="{{ route("dashboards::destroy", dashboard.id) }}" data-confirm="Supprimer le tableau « {{ dashboard.name }} » et tous ses panneaux ?">
+        {{ ui.form_fields("DELETE") }}
+        <button type="submit" class="btn btn-danger">Supprimer le tableau</button>
+    </form>
+</div>
+{% endblock %}

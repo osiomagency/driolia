@@ -3,20 +3,21 @@ use laravel::http::middleware::{LimitBody, PreventRequestForgery, Throttle, Time
 use laravel::prelude::*;
 use laravel::routing::{Action, resource};
 
-use crate::http::handlers::agent::{agent_installs, agent_jobs, agent_reports, agent_sessions};
+use crate::http::handlers::agent::{agent_installs, agent_jobs, agent_releases, agent_reports, agent_sessions};
 use crate::http::handlers::{
     access_events, access_rules, account_devices, account_passkey_challenges, account_passkeys, account_passwords,
-    account_sign_ins, accounts, alert_rules, analytics, api_docs, api_tokens, channel_tests, channels,
-    confirmation_challenges, confirmations, connect, custom_metrics, fleet, mail_settings, mail_tests, monitor_checks,
-    monitors, openapi_documents, panel_update_checks, panel_updates, passkey_confirmations, passkey_session_challenges,
-    passkey_sessions, passwords, problems, recovery_sessions, registrations, roles, scheduled_command_runs,
-    scheduled_commands, security_reports, server_agents, server_checks, server_commands, server_connections,
-    server_containers, server_fail2ban, server_firewall_rules, server_firewalls, server_group_maintenances,
-    server_groups, server_host_keys, server_inventories, server_maintenances, server_metric_exports, server_processes,
-    server_reboots, server_security_checks, server_security_exceptions, server_services, server_ssh_accesses,
-    server_ssh_bans, server_ssh_keys, server_terminals, server_update_refreshes, server_updates, servers, sessions,
-    sign_in_requirements, social_logins, two_factor, two_factor_challenges, two_factor_recovery_codes, user_devices,
-    user_links, users,
+    account_sign_ins, accounts, agent_updates, alert_rules, analytics, api_docs, api_tokens, channel_tests, channels,
+    confirmation_challenges, confirmations, connect, custom_metrics, dashboard_copies, dashboard_layouts,
+    dashboard_panel_copies, dashboard_panel_previews, dashboard_panels, dashboards, fleet, mail_settings, mail_tests,
+    monitor_checks, monitors, openapi_documents, panel_update_checks, panel_updates, passkey_confirmations,
+    passkey_session_challenges, passkey_sessions, passwords, problems, recovery_sessions, registrations, roles,
+    scheduled_command_runs, scheduled_commands, security_reports, server_agent_updates, server_agents, server_checks,
+    server_commands, server_connections, server_containers, server_fail2ban, server_firewall_rules, server_firewalls,
+    server_group_maintenances, server_groups, server_host_keys, server_inventories, server_maintenances,
+    server_metric_exports, server_processes, server_reboots, server_security_checks, server_security_exceptions,
+    server_services, server_ssh_accesses, server_ssh_bans, server_ssh_keys, server_terminals, server_update_refreshes,
+    server_updates, servers, sessions, sign_in_requirements, social_logins, two_factor, two_factor_challenges,
+    two_factor_recovery_codes, user_devices, user_links, users,
 };
 use crate::http::middleware::{
     authorize, confirm_identity, ensure_may_claim, ensure_panel_access, ensure_sign_in_level, identify_agent,
@@ -95,6 +96,20 @@ pub fn routes(route: &mut Router) {
                 route.post("/inventory", server_inventories::store);
             });
 
+            // Every account makes its own. The handlers only let those of the others be looked at, once shared.
+            resource!(dashboards);
+            route.prefix("/dashboards/{dashboard}").group(|route| {
+                route.post("/copy", dashboard_copies::store);
+                route.put("/layout", dashboard_layouts::update);
+                route.get("/panels/create", dashboard_panels::create);
+                route.post("/panels/preview", dashboard_panel_previews::store);
+                route.post("/panels", dashboard_panels::store);
+                route.get("/panels/{dashboard_panel}/edit", dashboard_panels::edit);
+                route.put("/panels/{dashboard_panel}", dashboard_panels::update);
+                route.delete("/panels/{dashboard_panel}", dashboard_panels::destroy);
+                route.post("/panels/{dashboard_panel}/copy", dashboard_panel_copies::store);
+            });
+
             route.get("/analytics", analytics::index);
             route.get("/problems", problems::index);
             route.get("/monitors", monitors::index);
@@ -142,6 +157,8 @@ pub fn routes(route: &mut Router) {
                     route.get("/agent", server_agents::show);
                     route.post("/agent", server_agents::store);
                     route.delete("/agent", server_agents::destroy);
+                    route.get("/agent/update", server_agent_updates::show);
+                    route.post("/agent/update", server_agent_updates::store);
                     route.put("/connection", server_connections::update);
                     route.post("/reboot", server_reboots::store);
                     route.post("/commands", server_commands::store);
@@ -183,6 +200,8 @@ pub fn routes(route: &mut Router) {
                         .post("/ssh/fail2ban", server_fail2ban::store)
                         .middleware(Timeout::after(12.minutes()));
                 });
+
+                route.post("/agent-updates", agent_updates::store);
 
                 route.get("/security", security_reports::index);
                 route.post("/security", security_reports::store);
@@ -270,6 +289,7 @@ pub fn routes(route: &mut Router) {
                         .middleware(Timeout::after(40.seconds()));
                     route.post("/jobs/{job}", agent_jobs::update);
                     route.post("/reports/{kind}", agent_reports::store);
+                    route.post("/release", agent_releases::store);
                 });
         });
 

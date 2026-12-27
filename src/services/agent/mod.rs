@@ -1,13 +1,15 @@
 //! Servers connected by an agent: a shell script that calls the panel, which therefore needs no open port on them.
 //!
 //! With full access the agent asks for work over and over (`jobs`) and runs it as root. With the metrics only, it
-//! sends what its own copy of the probe prints and never asks for anything.
+//! sends what its own copy of the probe prints and runs no command of the panel. Both are offered the new versions of
+//! themselves (`update`), which their server only installs when they are signed by the authors of Driolia.
 
 mod connector;
 mod files;
 pub mod install;
 pub mod jobs;
 pub mod keys;
+pub mod update;
 
 use laravel::db;
 use laravel::model::update;
@@ -18,10 +20,18 @@ use crate::models::{Connection, Server, ServerAgent};
 use crate::support::format;
 
 pub use connector::AgentConnector;
-pub use files::{VERSION, installer};
+pub use files::{RELEASE_KEY, RELEASE_SIGNATURE, VERSION, installer, release, signed_release};
 
 /// How precisely the last contact is known, in seconds.
 const CONTACT_PRECISION_SECONDS: i64 = 20;
+
+/// What an agent says of itself with each call.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Greeting<'a> {
+    pub version: Option<&'a str>,
+    /// Whether its server accepts the signed updates.
+    pub takes_updates: bool,
+}
 
 /// Why nothing can be asked to the agent of this server, or None when it gave news lately.
 pub async fn silence(server: &Server) -> laravel::Result<Option<String>> {
@@ -49,12 +59,14 @@ pub async fn silence(server: &Server) -> laravel::Result<Option<String>> {
 }
 
 /// Remember that the agent gave news, unless it just did: an agent that works calls several times a second.
-pub async fn contact(agent: &ServerAgent, version: Option<&str>) -> laravel::Result<()> {
+pub async fn contact(agent: &ServerAgent, greeting: Greeting<'_>) -> laravel::Result<()> {
     let now = laravel::now().timestamp();
-    let version = version.filter(|version| {
+    let takes_updates = greeting.takes_updates;
+    let version = greeting.version.filter(|version| {
         (1..=20).contains(&version.len()) && version.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.')
     });
     let is_known = agent.version.as_deref() == version
+        && agent.takes_updates == takes_updates
         && agent
             .contacted_at
             .is_some_and(|contacted_at| contacted_at > now - CONTACT_PRECISION_SECONDS.seconds());
@@ -66,8 +78,13 @@ pub async fn contact(agent: &ServerAgent, version: Option<&str>) -> laravel::Res
     update!(ServerAgent::query().filter(ServerAgent::id.eq(agent.id)) {
         contacted_at: now,
         version,
+        takes_updates,
     })
     .await?;
+
+    if agent.update_requested_at.is_some() && version == Some(VERSION) {
+        update::forget(agent).await?;
+    }
 
     Ok(())
 }

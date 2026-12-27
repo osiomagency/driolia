@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::models::{CommandLog, Permission, Problem, Resolution, Server, ServerStatus};
 use crate::monitoring::history::{History, Point};
+use crate::services::agent;
 use crate::support::chart::Chart;
 use crate::support::fleet_summary::FleetSummary;
 use crate::support::problem_line::{ProblemLine, open_problems};
@@ -95,6 +96,10 @@ pub async fn show(rights: &Rights) -> laravel::Result<View> {
             summary,
             problems => problems(rights).await?,
             recent_commands => recent_commands(&servers, rights).await?,
+            agent_updates => match rights.can(Permission::ManageServers) {
+                true => Some(agent::update::fleet(rights).await?),
+                false => None,
+            },
         },
     ))
 }
@@ -185,6 +190,7 @@ impl FleetLoad {
             start: end - range.seconds(),
             end,
             gap_seconds: step * 5 / 2,
+            step,
         };
 
         Self {

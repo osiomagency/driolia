@@ -15,6 +15,14 @@ pub struct ServerAgent {
     pub key_hash: Option<String>,
     pub version: Option<String>,
     pub contacted_at: Option<Timestamp>,
+    /// Whether its server accepts a signed version from the panel. Decided on the server.
+    pub takes_updates: bool,
+    /// The version it was last asked to install, until it runs the one of the panel.
+    pub update_version: Option<String>,
+    /// When it was asked to.
+    pub update_requested_at: Option<Timestamp>,
+    /// When it downloaded that version. It is only given once by request.
+    pub update_sent_at: Option<Timestamp>,
     /// Opens the install script and is exchanged, once, for a key.
     #[serde(skip)]
     pub install_token: Option<String>,
@@ -62,6 +70,7 @@ impl ServerAgentFactory {
             server: Server::factory().by_agent(),
             version: "1",
             contacted_at: laravel::now(),
+            takes_updates: false,
         })
     }
 }

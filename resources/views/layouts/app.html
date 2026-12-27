@@ -21,6 +21,9 @@
                 <a href="{{ route("servers::index") }}" class="nav-item"{% if current_path == "/" %} aria-current="page"{% endif %}>
                     {{ ui.icon("grid") }} Vue d'ensemble
                 </a>
+                <a href="{{ route("dashboards::index") }}" class="nav-item"{% if current_path is startingwith("/dashboards") %} aria-current="page"{% endif %}>
+                    {{ ui.icon("dashboard") }} Tableaux de bord
+                </a>
                 <a href="{{ route("problems::index") }}" class="nav-item"{% if current_path is startingwith("/problems") %} aria-current="page"{% endif %}>
                     {{ ui.icon("alert") }} Problèmes
                     {{ ui.problem_count(open_problem_count) }}
@@ -126,7 +129,7 @@
     <div class="flex min-w-0 flex-col">
         {% include "layouts.topbar" %}
 
-        <main id="content" class="mx-auto flex w-full max-w-[80rem] flex-col gap-8 px-4 pt-4 pb-16 sm:px-8 lg:pt-6">
+        <main id="content" class="mx-auto flex w-full {{ main_width|default("max-w-[80rem]") }} flex-col gap-8 px-4 pt-4 pb-16 sm:px-8 lg:pt-6">
             {% if collector_is_stopped %}
             {% call ui.alert("warn") %}
                 <p class="font-medium">La collecte automatique est arrêtée.</p>

@@ -28,6 +28,9 @@ ProtectSystem=strict
 # Pas « yes », qui cacherait la partition /home des métriques.
 ProtectHome=read-only
 PrivateDevices=yes
+# Le seul périphérique utile : la place prise dans un pool ZFS se demande là.
+BindPaths=-/dev/zfs
+DeviceAllow=/dev/zfs rw
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

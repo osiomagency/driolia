@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Permission, Role, ServerGroup, User};
 use crate::services::panel_access;
+use crate::support::dangerous_commands::{self, Dangerous};
 use crate::support::rights::Rights;
 
 /// Which servers a role sees.
@@ -36,6 +37,14 @@ pub struct RoleForm {
     groups: Vec<i64>,
     #[serde(default)]
     permissions: Vec<String>,
+    /// Sent along with the list of dangerous commands: with every box unticked, nothing else would tell it is there.
+    #[serde(default)]
+    lists_commands: bool,
+    /// The dangerous commands that stay refused.
+    #[serde(default)]
+    refused_commands: Vec<String>,
+    /// Those that this role refuses on top of them, one per line.
+    added_commands: Option<String>,
 }
 
 #[laravel::input]
@@ -54,6 +63,8 @@ struct Definition {
     name: String,
     permissions: Vec<String>,
     is_limited: bool,
+    allowed_commands: Vec<String>,
+    blocked_commands: Vec<String>,
     group_ids: Vec<i64>,
 }
 
@@ -85,6 +96,23 @@ struct Choice {
     gives_full_control: bool,
     is_ticked: bool,
     /// Whether the person who fills the form has it, and so may give it.
+    is_offered: bool,
+}
+
+#[derive(Serialize)]
+struct Theme {
+    name: &'static str,
+    commands: Vec<DangerousChoice>,
+}
+
+#[derive(Serialize)]
+struct DangerousChoice {
+    name: &'static str,
+    description: &'static str,
+    /// What else it refuses, when it is more than its name.
+    patterns: Vec<&'static str>,
+    is_refused: bool,
+    /// Whether the role of the person who fills the form may run it, and so may allow it.
     is_offered: bool,
 }
 
@@ -130,6 +158,8 @@ pub async fn store(
                 name: definition.name,
                 permissions: definition.permissions,
                 is_limited: definition.is_limited,
+                allowed_commands: definition.allowed_commands,
+                blocked_commands: definition.blocked_commands,
             })
             .await?;
             role.server_groups().sync(&definition.group_ids).await?;
@@ -159,13 +189,15 @@ pub async fn update(
         let mut role = Role::find(role.id).await?.or_abort(404)?;
         let (current, own) = now(&current).await?;
         ensure_editable(&role, &current, &own).await?;
-        let definition = define(input, Some(role.id), &own).await?;
+        let definition = define(input, Some(&role), &own).await?;
 
         db::transaction(async |_| {
             update!(role {
                 name: definition.name.clone(),
                 permissions: definition.permissions.clone(),
                 is_limited: definition.is_limited,
+                allowed_commands: definition.allowed_commands.clone(),
+                blocked_commands: definition.blocked_commands.clone(),
             })
             .await?;
             role.server_groups().sync(&definition.group_ids).await?;
@@ -249,10 +281,10 @@ async fn ensure_editable(role: &Role, current: &User, own: &Rights) -> laravel::
 }
 
 /// Checks what depends on the other roles, the groups and the rights of the person.
-async fn define(input: RoleForm, role_id: Option<i64>, own: &Rights) -> laravel::Result<Definition> {
+async fn define(input: RoleForm, role: Option<&Role>, own: &Rights) -> laravel::Result<Definition> {
     let is_taken = Role::query()
         .filter(Role::name.eq(&input.name))
-        .filter(Role::id.ne(role_id.unwrap_or_default()))
+        .filter(Role::id.ne(role.map_or(0, |role| role.id)))
         .exists()
         .await?;
 
@@ -289,8 +321,26 @@ async fn define(input: RoleForm, role_id: Option<i64>, own: &Rights) -> laravel:
         invalid!(permissions => "Tu ne peux pas donner plus de droits que les tiens.");
     }
 
+    let (allowed_commands, blocked_commands) = if input.lists_commands {
+        let added = match dangerous_commands::parse_added(input.added_commands.as_deref().unwrap_or_default()) {
+            Ok(added) => added,
+            Err(reason) => invalid!(added_commands => reason),
+        };
+
+        (allowed_by(&input.refused_commands, own), added)
+    } else {
+        role.map(|role| (role.allowed_commands.to_vec(), role.blocked_commands.to_vec()))
+            .unwrap_or_default()
+    };
+
+    if let Some(missing) = missing_from(&allowed_commands, &blocked_commands, own) {
+        invalid!(added_commands => format!("« {missing} » est refusé à ton rôle : garde-le dans cette liste."));
+    }
+
     Ok(Definition {
         name: input.name,
+        allowed_commands,
+        blocked_commands,
         // In the order of the enum, and once each.
         permissions: Permission::all()
             .filter(|permission| permissions.contains(permission))
@@ -298,6 +348,28 @@ async fn define(input: RoleForm, role_id: Option<i64>, own: &Rights) -> laravel:
             .collect(),
         is_limited,
         group_ids: groups.into_iter().map(|group| group.id).collect(),
+    })
+}
+
+/// The dangerous commands whose box was unticked, as far as this person may run them.
+fn allowed_by(refused: &[String], own: &Rights) -> Vec<String> {
+    Dangerous::all()
+        .filter(|command| !refused.iter().any(|name| name == command.name) && is_open_to(own, command))
+        .map(|command| command.name.to_owned())
+        .collect()
+}
+
+fn is_open_to(own: &Rights, command: &Dangerous) -> bool {
+    !command.patterns().any(|pattern| own.refuses_command(pattern))
+}
+
+/// The first command that the person may not run, and that the role would not refuse.
+fn missing_from<'a>(allowed: &[String], blocked: &[String], own: &'a Rights) -> Option<&'a str> {
+    own.refused_commands().iter().map(String::as_str).find(|refused| {
+        !blocked.iter().any(|pattern| pattern == refused)
+            && !Dangerous::all()
+                .filter(|command| !allowed.iter().any(|name| name == command.name))
+                .any(|command| command.patterns().any(|pattern| pattern == *refused))
     })
 }
 
@@ -321,6 +393,26 @@ async fn form(role: Option<Role>, own: &Rights) -> laravel::Result<View> {
             })
             .collect(),
     });
+    let themes = dangerous_commands::THEMES.map(|(name, commands)| Theme {
+        name,
+        commands: commands
+            .iter()
+            .map(|command| DangerousChoice {
+                name: command.name,
+                description: command.description,
+                patterns: command.patterns().filter(|pattern| *pattern != command.name).collect(),
+                is_refused: role
+                    .as_ref()
+                    .is_none_or(|role| !role.allowed_commands.iter().any(|name| name == command.name)),
+                is_offered: is_open_to(own, command),
+            })
+            .collect(),
+    });
+    // A new role starts with what its author is refused, which it could not leave out.
+    let added_commands = match &role {
+        Some(role) => role.blocked_commands.to_vec(),
+        None => missing_commands(own),
+    };
     let chosen = rights.as_ref().and_then(Rights::group_ids);
     let groups: Vec<_> = ServerGroup::query()
         .filter(own.server_groups())
@@ -347,10 +439,23 @@ async fn form(role: Option<Role>, own: &Rights) -> laravel::Result<View> {
             replacements => replacements(role.as_ref(), own).await?,
             default_role_id => Role::VIEWER,
             areas,
+            themes,
+            added_commands => added_commands.join("\n"),
             groups,
             user_count,
         },
     ))
+}
+
+/// What the role of the person refuses besides the dangerous commands.
+fn missing_commands(own: &Rights) -> Vec<String> {
+    own.refused_commands()
+        .iter()
+        .filter(|refused| {
+            !Dangerous::all().any(|command| command.patterns().any(|pattern| pattern == refused.as_str()))
+        })
+        .cloned()
+        .collect()
 }
 
 /// The other roles, as far as this person may give them.

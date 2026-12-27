@@ -58,8 +58,9 @@ Un contrôle de sécurité noté sur 100, le pare-feu et les clés SSH. Un chang
 
 Et aussi :
 
-- **Partager** : des comptes et des rôles sur mesure, limités à certains groupes de serveurs.
+- **Partager** : des comptes et des rôles sur mesure, limités à certains groupes de serveurs. Près de 90 commandes dangereuses (`rm`, `mkfs`, `reboot`…) sont bloquées au départ, et chaque rôle a sa liste. Sans la permission « Lancer des commandes en root », tout tourne en plus sous un compte sans droits.
 - **Protéger les comptes** : clés d'accès (passkeys), codes à usage unique et, si tu le règles, GitHub ou Google.
+- **Tableaux de bord** : compose tes propres pages avec des courbes, des jauges et des listes, à déplacer à la souris et à partager.
 - **Brancher ailleurs** : une API en lecture, documentée dans le panel, et [une source de données pour Grafana](grafana/INSTALLATION.md).
 
 <sub>Les serveurs et les adresses des captures sont fictifs.</sub>
@@ -80,7 +81,7 @@ sudo bash install.sh
 
 Le script demande le nom de domaine, puis ton adresse e-mail et ton mot de passe. Il installe PostgreSQL, compile le panel, le lance comme service et obtient le certificat HTTPS avec Caddy.
 
-La compilation prend de quelques minutes à une demi-heure selon le serveur. Avec moins de 4 Go de mémoire, le script emprunte de la place sur le disque le temps de compiler.
+La compilation prend de quelques minutes à une demi-heure selon le serveur. Chaque étape affiche sa durée et ce qu'elle fait, et te prévient si plus rien ne bouge. Avec moins de 4 Go de mémoire, le script emprunte de la place sur le disque le temps de compiler.
 
 <details>
 <summary><b>Sans nom de domaine, derrière un proxy, sans question : les autres cas</b></summary>
@@ -117,6 +118,8 @@ Dans le panel, clique sur « Ajouter un serveur », puis colle la commande affic
 | Aucun programme à installer | ✅ | ➖ | ➖ |
 
 Dans le doute, prends SSH. L'agent sert aux machines que le panel ne peut pas joindre. En « métriques seulement », il n'exécute aucune commande du panel.
+
+Quand une nouvelle version du panel change l'agent, un serveur en SSH n'a rien à faire. Les agents se mettent à jour tout seuls, d'abord sur un serveur, puis sur les autres si tout va bien. Tu peux couper cette option dans « Paramètres » et le faire en un clic, ou l'interdire sur un serveur avec `UPDATES='no'` dans `/etc/driolia-agent/config`. Le serveur vérifie lui-même que la version est plus récente et signée par les auteurs de Driolia, et remet l'ancienne si la nouvelle ne joint pas le panel. Un agent d'une version plus ancienne que la 3 demande de relancer sa commande d'installation une dernière fois.
 
 ## Mettre à jour
 

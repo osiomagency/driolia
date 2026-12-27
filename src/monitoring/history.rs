@@ -105,6 +105,8 @@ pub struct History {
     pub end: i64,
     /// How long without a value before a line is interrupted.
     pub gap_seconds: i64,
+    /// The seconds that each point stands for.
+    pub step: i64,
 }
 
 impl History {
@@ -218,20 +220,7 @@ impl History {
     }
 
     pub fn summary(&self, key: &str) -> Option<Summary> {
-        let points = self.series.get(key)?;
-        let last = points.last()?.average;
-        let count: u64 = points.iter().map(|point| point.count).sum();
-        let total: f64 = points.iter().map(|point| point.average * point.count as f64).sum();
-
-        Some(Summary {
-            lowest: points.iter().map(|point| point.lowest).fold(f64::INFINITY, f64::min),
-            average: total / count as f64,
-            highest: points
-                .iter()
-                .map(|point| point.highest)
-                .fold(f64::NEG_INFINITY, f64::max),
-            last,
-        })
+        summarize(self.series.get(key)?)
     }
 
     /// Draw some of the metrics together. `lines` holds the key and the label of each.
@@ -267,6 +256,23 @@ impl History {
 
         Chart::new(&series, start, end, gap_seconds, unit, ceiling)
     }
+}
+
+/// None when there is no point.
+pub fn summarize(points: &[Point]) -> Option<Summary> {
+    let last = points.last()?.average;
+    let count: u64 = points.iter().map(|point| point.count).sum();
+    let total: f64 = points.iter().map(|point| point.average * point.count as f64).sum();
+
+    Some(Summary {
+        lowest: points.iter().map(|point| point.lowest).fold(f64::INFINITY, f64::min),
+        average: total / count as f64,
+        highest: points
+            .iter()
+            .map(|point| point.highest)
+            .fold(f64::NEG_INFINITY, f64::max),
+        last,
+    })
 }
 
 /// The samples of the last hour, oldest first, for the small charts.
@@ -377,6 +383,7 @@ impl Merger {
             start: self.window.from.as_second(),
             end: self.window.to.as_second(),
             gap_seconds: self.window.gap_seconds(),
+            step: self.window.step,
         }
     }
 }

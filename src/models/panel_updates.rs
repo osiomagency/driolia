@@ -1,11 +1,13 @@
 use laravel::model::{create, model};
 use laravel::time::Timestamp;
 
-/// Whether the panel looks for its own new versions, and what it found: a single row.
+/// Whether the panel looks for its own new versions, what it found, and whether the agents follow: a single row.
 #[model(table = "panel_updates")]
 pub struct PanelUpdates {
     pub id: i64,
     pub is_enabled: bool,
+    /// Whether the agents install the version that comes with the panel on their own.
+    pub updates_agents: bool,
     /// The newest published version, for example "0.3.0", whether it is installed or not.
     pub latest_version: Option<String>,
     /// The last time that GitHub answered.
@@ -25,7 +27,13 @@ impl PanelUpdates {
     pub async fn current_or_new() -> laravel::Result<Self> {
         match Self::current().await? {
             Some(updates) => Ok(updates),
-            None => create!(PanelUpdates { is_enabled: true }).await,
+            None => {
+                create!(PanelUpdates {
+                    is_enabled: true,
+                    updates_agents: true
+                })
+                .await
+            }
         }
     }
 }

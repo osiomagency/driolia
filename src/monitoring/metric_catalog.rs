@@ -281,6 +281,17 @@ impl MetricCatalog {
         groups
     }
 
+    /// Every metric to pick from, with the unit that its thresholds are typed in.
+    pub fn choices_with_units(&self) -> Vec<ChoiceGroup> {
+        let mut groups = self.choices(true);
+
+        for (name, label) in groups.iter_mut().flat_map(|group| &mut group.options) {
+            label.push_str(&format!(" ({})", self.describe(name).unit.symbol()));
+        }
+
+        groups
+    }
+
     pub fn is_choice(&self, name: &str, with_monitors: bool) -> bool {
         self.choices(with_monitors)
             .iter()
@@ -294,6 +305,11 @@ pub fn split(key: &str) -> (&str, Option<&str>) {
         Some((name, instance)) => (name, Some(instance.strip_suffix(']').unwrap_or(instance))),
         None => (key, None),
     }
+}
+
+/// Whether a monitor measures it, rather than a server.
+pub fn is_of_monitors(metric: &str) -> bool {
+    metric.starts_with("probe.")
 }
 
 /// Whether a reading is one the given metric covers: the same key, or any instance of it.

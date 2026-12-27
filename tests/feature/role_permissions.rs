@@ -18,7 +18,7 @@ use app::support::rights::Rights;
 use app::testing::fake_ssh;
 
 /// The only routes that an account may use without any session, or before it is one.
-const PUBLIC_ROUTES: [&str; 25] = [
+const PUBLIC_ROUTES: [&str; 26] = [
     "sessions::create",
     "sessions::store",
     "registrations::create",
@@ -45,10 +45,21 @@ const PUBLIC_ROUTES: [&str; 25] = [
     "agent::agent_jobs::index",
     "agent::agent_jobs::update",
     "agent::agent_reports::store",
+    "agent::agent_releases::store",
 ];
 
 /// What an account may send whatever its role: about itself, or to read a server again.
-const OPEN_CHANGES: [&str; 20] = [
+const OPEN_CHANGES: [&str; 30] = [
+    "dashboards::store",
+    "dashboards::update",
+    "dashboards::destroy",
+    "dashboard_copies::store",
+    "dashboard_layouts::update",
+    "dashboard_panels::store",
+    "dashboard_panels::update",
+    "dashboard_panels::destroy",
+    "dashboard_panel_copies::store",
+    "dashboard_panel_previews::store",
     "server_checks::store",
     "server_inventories::store",
     "accounts::update",

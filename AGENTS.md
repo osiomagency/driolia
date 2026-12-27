@@ -18,6 +18,7 @@ This is a full-stack Laravel for Rust application with server-rendered MiniJinja
 - `resources/views/` — Pages; `components.html` holds every shared component.
 - `resources/openapi.json` — Description of the API, read by Swagger UI (`/api-docs`). Edit it with every change to `/api/v1`: `tests/feature/api_docs.rs` compares the two.
 - `install.sh`, `update.sh`, `deploy/` — Installation and updates on Debian and Ubuntu, and the `driolia` command of the server. Check them with `shellcheck -x`, then on a virtual machine.
+- `src/services/agent/` — The agent of the servers. Its files and the probes it carries (`src/monitoring/probe_script.rs`) are signed: after a change, raise `VERSION` in `files.rs`, then run `cargo run --example sign-agent -- <key.pem>`. Only the maintainers hold the key, a fork puts its own in `release.pem`.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands

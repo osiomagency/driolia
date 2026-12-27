@@ -353,7 +353,7 @@ async fn a_connection_lost_during_a_command_is_reported(_app: Application) -> la
 async fn open_shell(server: &Server, size: ShellSize) -> Result<Shell, ServerConnectionError> {
     let opener = laravel::resolve::<dyn ShellOpener>().await.unwrap();
 
-    opener.open(server, size).await
+    opener.open(server, size, None).await
 }
 
 async fn type_in(shell: &Shell, text: &'static str) {

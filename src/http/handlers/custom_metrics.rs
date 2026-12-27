@@ -92,7 +92,13 @@ pub async fn create(rights: Rights) -> laravel::Result<View> {
 pub async fn store(rights: Rights, Valid(input): Valid<CustomMetricForm>) -> laravel::Result<Redirect> {
     input.check_server(&rights).await?;
 
-    let metric = create!(CustomMetric { ..input }).await?;
+    let limits = rights.command_limits();
+    let metric = create!(CustomMetric {
+        is_limited: limits.is_limited,
+        blocked_commands: limits.blocked,
+        ..input
+    })
+    .await?;
 
     Ok(redirect!(index).with(
         "status",
@@ -122,7 +128,13 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     input.check_server(&rights).await?;
 
-    update!(metric { ..input }).await?;
+    let limits = rights.command_limits();
+    update!(metric {
+        is_limited: limits.is_limited,
+        blocked_commands: limits.blocked,
+        ..input
+    })
+    .await?;
 
     Ok(redirect!(index).with("status", format!("Métrique « {} » enregistrée.", metric.name)))
 }

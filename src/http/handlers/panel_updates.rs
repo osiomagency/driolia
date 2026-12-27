@@ -1,4 +1,4 @@
-//! Whether the panel looks for its own new versions.
+//! Whether the panel looks for its own new versions, and the agents install theirs.
 
 use laravel::model::update;
 use laravel::prelude::*;
@@ -11,22 +11,18 @@ use crate::models::PanelUpdates;
 pub struct UpdateCheck {
     #[serde(default)]
     is_enabled: bool,
+    #[serde(default)]
+    updates_agents: bool,
 }
 
 pub async fn update(Valid(form): Valid<UpdateCheck>) -> laravel::Result<Redirect> {
     let mut updates = PanelUpdates::current_or_new().await?;
 
     update!(updates {
-        is_enabled: form.is_enabled
+        is_enabled: form.is_enabled,
+        updates_agents: form.updates_agents,
     })
     .await?;
 
-    Ok(redirect!(mail_settings::edit).with(
-        "status",
-        if form.is_enabled {
-            "Le panel cherchera ses nouvelles versions chaque jour."
-        } else {
-            "Le panel ne cherchera plus ses nouvelles versions."
-        },
-    ))
+    Ok(redirect!(mail_settings::edit).with("status", "Réglages des mises à jour enregistrés."))
 }

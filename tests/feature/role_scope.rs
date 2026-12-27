@@ -5,8 +5,8 @@ use laravel::testing::prelude::*;
 
 use app::http::middleware::{ROUTES, Requirement, route_name};
 use app::models::{
-    AlertRule, CommandLog, CustomMetric, MetricSample, Monitor, NotificationChannel, Permission, Problem, Role,
-    ScheduledCommand, Server, ServerGroup, User,
+    AlertRule, CommandLog, CustomMetric, Dashboard, DashboardPanel, MetricSample, Monitor, NotificationChannel,
+    PanelKind, Permission, Problem, Role, ScheduledCommand, Server, ServerGroup, User,
 };
 use app::testing::fake_ssh;
 
@@ -131,6 +131,15 @@ async fn nothing_shows_what_is_out_of_the_groups_of_the_role(app: Application) -
         scheduled_command_id: inside.scheduled.id,
     })
     .await?;
+    // One panel of every kind, about all the servers.
+    let dashboard = create!(Dashboard::factory() { user_id: user.id }).await?;
+    let mut panel_id = 0;
+
+    for kind in PanelKind::ALL {
+        let panel = create!(DashboardPanel::factory() { dashboard: &dashboard, kind }).await?;
+        panel_id = panel.id;
+    }
+
     // The records of every group: those out of reach must be left out.
     let everywhere = format!(
         "?servers={}&monitors={}&metrics=cpu.usage",
@@ -159,7 +168,12 @@ async fn nothing_shows_what_is_out_of_the_groups_of_the_role(app: Application) -
                 _ => "",
             };
 
-            is_open.then(|| (inside.path_of(&route.uri) + query, name.starts_with("api::")))
+            let path = inside
+                .path_of(&route.uri)
+                .replace("{dashboard}", &dashboard.id.to_string())
+                .replace("{dashboard_panel}", &panel_id.to_string());
+
+            is_open.then(|| (path + query, name.starts_with("api::")))
         })
         .collect();
     let page = format!("/servers/{}", inside.server.id);

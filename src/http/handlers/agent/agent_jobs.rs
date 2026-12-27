@@ -2,10 +2,10 @@ use std::time::{Duration, Instant};
 
 use laravel::prelude::*;
 
-use super::{caller, plain_text};
+use super::{caller, greeting, plain_text};
 use crate::models::{Connection, Server, ServerAgent};
-use crate::services::agent::contact;
 use crate::services::agent::jobs::{self, Ending};
+use crate::services::agent::{Greeting, contact, update as agent_update};
 
 /// How long an agent waits for a command before it asks again. Proxies often cut after 60 seconds.
 const PATIENCE: Duration = Duration::from_secs(25);
@@ -23,13 +23,14 @@ pub struct Progress {
     exit_code: Option<i64>,
 }
 
-/// Give the agent its next command as soon as there is one.
+/// Give the agent its next command as soon as there is one, or 202 when a new version of itself waits for it.
 pub async fn index(request: Request) -> laravel::Result<Response> {
     let agent = caller(&request)?;
 
-    contact(&agent, request.header("x-agent-version")).await?;
+    contact(&agent, greeting(&request)).await?;
 
     let started_at = Instant::now();
+    let awaits_update = agent_update::awaits(&agent, greeting(&request));
 
     loop {
         // Asked again each time: the key may be revoked, or the connection changed, while the agent waits.
@@ -42,6 +43,10 @@ pub async fn index(request: Request) -> laravel::Result<Response> {
                 "job {} {}\n{}",
                 job.id, job.timeout_seconds, job.command
             )));
+        }
+
+        if awaits_update {
+            return Ok(StatusCode::ACCEPTED.into_response());
         }
 
         if started_at.elapsed() >= PATIENCE {
@@ -65,7 +70,12 @@ pub async fn update(
         timed_out: progress.timed_out,
     });
 
-    contact(&agent, request.header("x-agent-version")).await?;
+    // A command started before an update still speaks for the former version.
+    let known = Greeting {
+        version: agent.version.as_deref(),
+        takes_updates: agent.takes_updates,
+    };
+    contact(&agent, known).await?;
 
     if jobs::report(&agent, job_id, progress.position, content, ending).await? {
         Ok(StatusCode::NO_CONTENT)

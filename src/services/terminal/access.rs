@@ -3,6 +3,7 @@ use laravel::db::{self, Builder, col, values};
 use laravel::session::Session;
 
 use crate::models::{Connection, Permission, Server, User};
+use crate::services::command_guard::CommandLimits;
 use crate::services::{panel_access, session_rules};
 use crate::support::rights::Rights;
 
@@ -12,15 +13,21 @@ pub struct Access {
     user_id: i64,
     session_id: String,
     server_id: i64,
+    limits: CommandLimits,
 }
 
 impl Access {
-    pub fn new(user: &User, session: &Session, server: &Server) -> Self {
+    pub fn new(user: &User, session: &Session, server: &Server, rights: &Rights) -> Self {
         Self {
             user_id: user.id,
             session_id: session.id(),
             server_id: server.id,
+            limits: rights.command_limits(),
         }
+    }
+
+    pub fn limits(&self) -> &CommandLimits {
+        &self.limits
     }
 
     /// Why the terminal must be closed, or None when nothing changed.
@@ -38,6 +45,12 @@ impl Access {
 
         if let Some(missing) = rights.refusal(&[Permission::RunCommands]) {
             return Ok(Some(missing));
+        }
+
+        if rights.command_limits() != self.limits {
+            return Ok(Some(
+                "Les commandes permises à ton rôle ont changé. Ouvre une nouvelle session.".to_owned(),
+            ));
         }
 
         let is_within_reach = Server::query()
