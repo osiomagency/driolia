@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+    - name: Driolia
+      type: file
+      allowUiUpdates: true
+      options:
+          # The dashboard that the plugin ships with.
+          path: /var/lib/grafana/plugins/driolia-panel-datasource/dashboards

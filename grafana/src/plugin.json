@@ -5,12 +5,20 @@
     "id": "driolia-panel-datasource",
     "metrics": true,
     "info": {
-        "description": "Les serveurs, les sondes et les problèmes du panel Driolia, avec leur historique.",
-        "author": { "name": "Driolia" },
-        "keywords": ["driolia", "serveurs", "supervision"],
+        "description": "Servers, monitors and problems of your self-hosted Driolia panel, with their history. Comes with a ready-made dashboard; the texts are in French.",
+        "author": { "name": "Driolia", "url": "https://github.com/osiomagency/driolia" },
+        "keywords": ["driolia", "servers", "linux", "monitoring", "self-hosted"],
         "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
-        "links": [],
-        "screenshots": [],
+        "links": [
+            { "name": "Website", "url": "https://github.com/osiomagency/driolia" },
+            { "name": "Documentation", "url": "https://github.com/osiomagency/driolia/blob/main/grafana/README.md" },
+            { "name": "Issues", "url": "https://github.com/osiomagency/driolia/issues" },
+            { "name": "License", "url": "https://github.com/osiomagency/driolia/blob/main/grafana/LICENSE" }
+        ],
+        "screenshots": [
+            { "name": "Dashboard", "path": "img/dashboard.png" },
+            { "name": "Query editor", "path": "img/query-editor.png" }
+        ],
         "version": "%VERSION%",
         "updated": "%TODAY%"
     },

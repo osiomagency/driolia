@@ -1,71 +1,54 @@
-# Driolia dans Grafana
+# Driolia data source for Grafana
 
-Cette source de données lit l'API du panel : pas besoin de Prometheus, et l'historique déjà enregistré est visible tout de suite. Un tableau de bord prêt à l'emploi est fourni avec : processeur, mémoire, disques, réseau, disponibilité et problèmes en cours, avec un serveur ou un groupe à choisir dans une liste.
+[Driolia](https://github.com/osiomagency/driolia) is a free, open source and self-hosted panel that watches and manages Linux servers. This data source shows what your panel records in Grafana: servers, monitors (websites, ports, certificates) and problems, with the history that the panel already has.
 
-Il faut Grafana 12.4 ou plus récent, et un serveur Grafana qui peut joindre l'adresse du panel.
+![Dashboard with the state, processor, memory and disks of four servers](https://raw.githubusercontent.com/osiomagency/driolia/main/grafana/src/img/dashboard.png)
 
-## Installer
+The texts of the plugin are in French, like those of the panel.
 
-Sur Linux, avec Grafana installé par un paquet deb ou rpm :
+## Features
 
-1. Copie `driolia-panel-datasource.zip` sur le serveur de Grafana et décompresse-le dans le dossier des plugins :
+- **A ready-made dashboard**: state of the servers, availability, processor, memory, disks, network, load and open problems, for one server or a whole group.
+- **History of servers and monitors** as lines, with the average, the lowest or the highest value of each period.
+- **Current state of the servers** as a table, one row for each server.
+- **Problems** as a table: those still open, or all those of the period.
+- **Variables** that list the servers, the server groups or the monitors.
 
-   ```sh
-   sudo unzip driolia-panel-datasource.zip -d /var/lib/grafana/plugins
-   sudo chown -R grafana:grafana /var/lib/grafana/plugins/driolia-panel-datasource
-   ```
+## Requirements
 
-2. Autorise ce plugin dans `/etc/grafana/grafana.ini`. Grafana refuse sinon ceux que Grafana Labs n'a pas signés :
+- Grafana 12.4 or later.
+- A Driolia panel that the Grafana server can reach.
+- An API token of this panel, limited to the state of the servers.
 
-   ```ini
-   [plugins]
-   allow_loading_unsigned_plugins = driolia-panel-datasource
-   ```
+## Getting started
 
-   Si cette ligne contient déjà un plugin, ajoute celui-ci après une virgule.
+1. In the panel, open the **API** page and create a token with the access **État des serveurs seulement**.
+2. In Grafana, open **Connections**, **Data sources**, **Add new data source**, and choose **Driolia**.
+3. Fill in **Adresse du panel** with the address of the panel, without `/api/v1`, and **Jeton** with the token.
+4. Click **Save & test**. The message says whether the panel answers, or what is wrong.
+5. Open the **Dashboards** tab of the data source and import **Driolia, serveurs**.
 
-3. Redémarre Grafana : `sudo systemctl restart grafana-server`.
+Grafana stores the token encrypted and adds it to the requests on its server: it never reaches the browser. Anyone who can use the data source in Grafana sees what the token opens.
 
-Avec Docker, décompresse l'archive dans le dossier monté sur `/var/lib/grafana/plugins` et donne la variable `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=driolia-panel-datasource`.
+## Build your own panels
 
-Pour mettre à jour, remplace le dossier du plugin par celui de la nouvelle archive et redémarre Grafana.
+The query editor offers four types:
 
-## Brancher le panel
+| Type | What it shows |
+| --- | --- |
+| Historique des serveurs | Metrics of the servers over time |
+| Historique des sondes | Metrics of the monitors over time |
+| État actuel des serveurs | A table with one row for each server |
+| Problèmes | A table of the problems |
 
-1. Dans le panel, ouvre la page API et crée un jeton avec l'accès « État des serveurs seulement ».
-2. Dans Grafana, ouvre Connections, Data sources, Add new data source, et choisis Driolia.
-3. Donne l'adresse du panel, sans `/api/v1`, et le jeton. Si le panel redirige `http` vers `https`, donne l'adresse en `https`.
-4. Clique sur Save & test : le message dit si le panel répond, ou ce qui ne va pas.
-5. Dans l'onglet Dashboards de la source, clique sur Import en face de « Driolia, serveurs ».
+Leave the servers empty to have them all. A metric covers every disk or network interface: for a single one, type for example `disk.used_percent[/data]`.
 
-Grafana garde le jeton chiffré et l'ajoute lui-même aux requêtes : il n'arrive jamais dans le navigateur. En revanche, toute personne qui peut utiliser cette source dans Grafana voit ce que le jeton ouvre. Un jeton à accès complet n'apporte rien ici.
+## Limits
 
-## Faire ses propres graphiques
+- Grafana alerts are not supported. The panel sends its own alerts.
+- A line has 240 points at most. The panel keeps minutes for 3 days, quarters of an hour for 15 days, hours for 100 days and days for 3 years, so older periods are less detailed.
+- The panel accepts 120 requests a minute for each account.
 
-L'éditeur de requête propose :
+## Help and contributions
 
-- **Historique des serveurs** et **Historique des sondes** : des courbes, en moyenne, minimum ou maximum.
-- **État actuel des serveurs** : un tableau, une ligne par serveur. Avec plusieurs disques, c'est le plus rempli qui compte.
-- **Problèmes** : un tableau, ceux en cours ou tous ceux de la période.
-
-Laisse les serveurs vides pour les avoir tous. Une métrique couvre tous les disques ou toutes les interfaces : pour un seul, écris par exemple `disk.used_percent[/data]`.
-
-Une variable de type Query liste les serveurs, les groupes ou les sondes. Utilise-la ensuite sous la forme `$nom`.
-
-## À savoir
-
-- Pas d'alertes Grafana sur ces données : elles demandent un plugin avec un programme côté serveur. Les alertes du panel, elles, continuent.
-- Une courbe a 240 points au plus. Le panel garde les minutes 3 jours, les quarts d'heure 15 jours, les heures 100 jours et les jours 3 ans : une période ancienne est donc moins détaillée.
-- Le panel accepte 120 requêtes par minute et par compte. Un graphique en fait une seule, même avec 50 serveurs.
-- Une courbe s'interrompt quand le panel n'a rien reçu.
-
-## Modifier le plugin
-
-Depuis ce dossier, avec Node.js 22.18 ou plus récent :
-
-```sh
-npm ci
-npm run package
-```
-
-La deuxième commande vérifie les types, lance les tests, construit `dist/` et refait `driolia-panel-datasource.zip`.
+Report a problem or suggest an idea in the [issues of the repository](https://github.com/osiomagency/driolia/issues). To work on the plugin, read [CONTRIBUTING.md](https://github.com/osiomagency/driolia/blob/main/grafana/CONTRIBUTING.md).

@@ -60,7 +60,7 @@ Et aussi :
 
 - **Partager** : des comptes et des rôles sur mesure, limités à certains groupes de serveurs.
 - **Protéger les comptes** : clés d'accès (passkeys), codes à usage unique et, si tu le règles, GitHub ou Google.
-- **Brancher ailleurs** : une API en lecture, documentée dans le panel, et [une source de données pour Grafana](grafana/README.md).
+- **Brancher ailleurs** : une API en lecture, documentée dans le panel, et [une source de données pour Grafana](grafana/INSTALLATION.md).
 
 <sub>Les serveurs et les adresses des captures sont fictifs.</sub>
 

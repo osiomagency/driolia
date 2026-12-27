@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+    - name: Driolia
+      uid: driolia-sample
+      type: driolia-panel-datasource
+      access: proxy
+      url: http://sample-panel:8000
+      isDefault: true
+      editable: true
+      secureJsonData:
+          # Only opens the fictional servers of sample-panel/server.js.
+          token: driolia_sample
