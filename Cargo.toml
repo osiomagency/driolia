@@ -17,7 +17,7 @@ axum = { version = "0.8", default-features = false, features = ["ws"] }
 base64 = "0.22"
 futures-util = "0.3"
 ipnet = "2"
-laravel-rust = { version = "0.6", default-features = false, features = ["minijinja", "database-postgres"] }
+laravel-rust = { version = "0.7", default-features = false, features = ["minijinja", "database-postgres"] }
 mimalloc = "0.1"
 regex = "1"
 russh = "0.67"
